@@ -185,6 +185,24 @@ Optional, with its own prompt. Run `./scripts/setup-input.sh` to apply it alone,
 - Open Spotlight with Alt+Space (Option+Space) instead of Command+Space
 - Copy a screen clipping with Alt+Shift+S instead of Control+Command+Shift+4
 
+Alt+Tab is not a built-in macOS app-switching shortcut. The installer separately
+offers free [Karabiner-Elements](https://karabiner-elements.pqrs.org/) (17 or newer)
+to translate it into the native Command+Tab switcher. This switches applications,
+not individual windows. Hold Alt and tap Tab to cycle; add Shift to reverse.
+Other Option shortcuts remain unchanged outside the switching chord.
+
+To configure it independently:
+
+```bash
+brew install --cask karabiner-elements
+python3 ./scripts/setup-app-switching.py
+```
+
+Open Karabiner-Elements and complete its requested macOS permissions and driver
+approval. Rules are added to the selected profile, with existing configuration
+backed up. Remove only the dotfiles rule with
+`python3 ./scripts/setup-app-switching.py --undo`. No AltTab app is installed.
+
 `./scripts/swap-ctrl-command.py` swaps Control and Command on external keyboards, so Ctrl+C, Ctrl+V, Ctrl+F and Ctrl+L work as on Windows. It asks per keyboard, takes effect at the next login, and also has `--undo`.
 
 ## General System Changes

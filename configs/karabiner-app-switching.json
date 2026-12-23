@@ -1,0 +1,42 @@
+{
+  "title": "Dotfiles application switching",
+  "rules": [
+    {
+      "description": "Dotfiles: Alt+Tab native application switching",
+      "manipulators": [
+        {
+          "type": "basic",
+          "from": {
+            "key_code": "left_option",
+            "modifiers": { "optional": ["any"] }
+          },
+          "to": [{ "key_code": "left_option" }],
+          "to_if_other_key_pressed": [
+            {
+              "other_keys": [
+                { "key_code": "tab", "modifiers": { "optional": ["any"] } }
+              ],
+              "to": [{ "key_code": "left_command" }]
+            }
+          ]
+        },
+        {
+          "type": "basic",
+          "from": {
+            "key_code": "right_option",
+            "modifiers": { "optional": ["any"] }
+          },
+          "to": [{ "key_code": "right_option" }],
+          "to_if_other_key_pressed": [
+            {
+              "other_keys": [
+                { "key_code": "tab", "modifiers": { "optional": ["any"] } }
+              ],
+              "to": [{ "key_code": "right_command" }]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

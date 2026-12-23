@@ -388,6 +388,12 @@ $BREW_CMD cleanup > /dev/null 2>&1
 ok
 
 bot "Mouse and Spotlight"
+read -r -p "Enable Alt+Tab app switching with free Karabiner-Elements (requires macOS permissions)? [y|N] " response
+if [[ $response =~ (y|yes|Y) ]]; then
+  if require_cask karabiner-elements; then
+    /usr/bin/python3 ./scripts/setup-app-switching.py || warn "could not configure Alt+Tab; run python3 ./scripts/setup-app-switching.py to retry"
+  fi
+fi
 read -r -p "Use Windows-style scrolling, Alt+Space for Spotlight and Alt+Shift+S for clippings? [y|N] " response
 if [[ $response =~ (y|yes|Y) ]]; then
   ./scripts/setup-input.sh || warn "could not apply the input settings; run ./scripts/setup-input.sh to retry"
