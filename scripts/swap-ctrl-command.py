@@ -88,6 +88,29 @@ def write_swap(key):
     return defaults("write", "-g", key, "-array", *entries)
 
 
+def native_swapped_keyboards():
+    """Return device IDs with exactly our saved native Control/Command swap."""
+    result = subprocess.run(
+        ["defaults", "-currentHost", "export", "NSGlobalDomain", "-"],
+        capture_output=True, check=True,
+    )
+    preferences = plistlib.loads(result.stdout)
+    keyboards = set()
+    for key, entries in preferences.items():
+        match = re.fullmatch(r"com\.apple\.keyboard\.modifiermapping\.(\d+)-(\d+)-0", key)
+        if not match or not isinstance(entries, list) or len(entries) != len(SWAP):
+            continue
+        if not all(isinstance(entry, dict) for entry in entries):
+            continue
+        pairs = {
+            (entry.get("HIDKeyboardModifierMappingSrc"), entry.get("HIDKeyboardModifierMappingDst"))
+            for entry in entries
+        }
+        if pairs == set(SWAP.items()):
+            keyboards.add(tuple(map(int, match.groups())))
+    return keyboards
+
+
 def main():
     if sys.argv[1:] not in ([], ["--undo"]):
         sys.exit(__doc__)

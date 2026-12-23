@@ -388,10 +388,11 @@ $BREW_CMD cleanup > /dev/null 2>&1
 ok
 
 bot "Mouse and Spotlight"
+configure_app_switching=0
 read -r -p "Enable Alt+Tab app switching with free Karabiner-Elements (requires macOS permissions)? [y|N] " response
 if [[ $response =~ (y|yes|Y) ]]; then
   if require_cask karabiner-elements; then
-    /usr/bin/python3 ./scripts/setup-app-switching.py || warn "could not configure Alt+Tab; run python3 ./scripts/setup-app-switching.py to retry"
+    configure_app_switching=1
   fi
 fi
 read -r -p "Use Windows-style scrolling, Alt+Space for Spotlight and Alt+Shift+S for clippings? [y|N] " response
@@ -402,6 +403,10 @@ fi
 read -r -p "Swap Control and Command on an external keyboard, so Ctrl+C and Ctrl+F work like Windows? [y|N] " response
 if [[ $response =~ (y|yes|Y) ]]; then
   ./scripts/swap-ctrl-command.py || warn "keyboard not changed; run ./scripts/swap-ctrl-command.py to retry"
+fi
+
+if [[ $configure_app_switching -eq 1 ]]; then
+  /usr/bin/python3 ./scripts/setup-app-switching.py --sync-control-command || warn "could not configure keyboard shortcuts; run python3 ./scripts/setup-app-switching.py --sync-control-command to retry"
 fi
 
 bot "OS Configuration"

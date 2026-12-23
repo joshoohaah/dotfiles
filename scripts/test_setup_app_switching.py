@@ -2,7 +2,11 @@ import copy
 import importlib.util
 import json
 from pathlib import Path
+import plistlib
+import runpy
+from types import SimpleNamespace
 import unittest
+from unittest.mock import patch
 
 spec = importlib.util.spec_from_file_location(
     "setup_app_switching", Path(__file__).with_name("setup-app-switching.py")
@@ -48,6 +52,53 @@ class AppSwitchingTests(unittest.TestCase):
             trigger = manipulator["to_if_other_key_pressed"][0]
             self.assertEqual(trigger["other_keys"][0]["key_code"], "tab")
             self.assertEqual(trigger["to"], [{"key_code": f"{side}_command"}])
+
+    def test_syncs_only_saved_external_swaps_and_preserves_devices(self):
+        external = {"vendor_id": 1, "product_id": 2, "is_keyboard": True, "is_pointing_device": True}
+        builtin = {"vendor_id": 3, "product_id": 4, "is_keyboard": True}
+        unrelated = {"from": {"key_code": "caps_lock"}, "to": [{"key_code": "escape"}]}
+        config = {"profiles": [{"selected": True, "devices": [
+            {"identifiers": external, "ignore": False, "simple_modifications": [unrelated]}
+        ]}]}
+        connected = [
+            {"device_identifiers": external},
+            {"device_identifiers": builtin, "is_built_in_keyboard": True},
+        ]
+        self.assertTrue(module.sync_modifier_swaps(config, {(1, 2), (3, 4)}, connected))
+        devices = config["profiles"][0]["devices"]
+        self.assertEqual(len(devices), 1)
+        self.assertFalse(devices[0]["ignore"])
+        self.assertEqual(devices[0]["simple_modifications"][0], unrelated)
+        mappings = {item["from"]["key_code"]: item["to"][0]["key_code"]
+                    for item in devices[0]["simple_modifications"]}
+        self.assertEqual(mappings["left_control"], "left_command")
+        self.assertEqual(mappings["right_control"], "right_command")
+        self.assertEqual(mappings["left_command"], "left_control")
+        self.assertFalse(module.sync_modifier_swaps(config, {(1, 2)}, connected))
+
+    def test_sync_rejects_conflicting_modifier_mapping(self):
+        identifiers = {"vendor_id": 1, "product_id": 2, "is_keyboard": True}
+        config = {"profiles": [{"selected": True, "devices": [
+            {"identifiers": identifiers, "simple_modifications": [
+                {"from": {"key_code": "left_control"}, "to": [{"key_code": "escape"}]}
+            ]}
+        ]}]}
+        with self.assertRaises(ValueError):
+            module.sync_modifier_swaps(config, {(1, 2)}, [{"device_identifiers": identifiers}])
+
+    def test_native_swap_detection_requires_exact_directional_mapping(self):
+        keyboard = runpy.run_path(str(Path(__file__).with_name("swap-ctrl-command.py")))
+        entries = [{"HIDKeyboardModifierMappingSrc": source, "HIDKeyboardModifierMappingDst": target}
+                   for source, target in keyboard["SWAP"].items()]
+        custom = copy.deepcopy(entries)
+        custom[0]["HIDKeyboardModifierMappingSrc"] = custom[0]["HIDKeyboardModifierMappingDst"]
+        preferences = {
+            "com.apple.keyboard.modifiermapping.1-2-0": entries,
+            "com.apple.keyboard.modifiermapping.3-4-0": custom,
+            "unrelated": entries,
+        }
+        with patch("subprocess.run", return_value=SimpleNamespace(stdout=plistlib.dumps(preferences))):
+            self.assertEqual(keyboard["native_swapped_keyboards"](), {(1, 2)})
 
 
 if __name__ == "__main__":

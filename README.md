@@ -210,6 +210,20 @@ backed up. Remove only the dotfiles rule with
 With that swap enabled, the physical Control key sends Command, so Control+Tab
 invokes the native app switcher and the key labeled Command sends Control.
 The Karabiner Alt+Tab rule leaves Control+C, Control+V, and Alt+Space unchanged.
+Once **Modify events** is enabled, Karabiner's virtual keyboard can bypass
+native per-keyboard modifier swaps. Copy your existing swaps for connected
+external keyboards into Karabiner with:
+
+```bash
+python3 ./scripts/setup-app-switching.py --sync-control-command
+```
+
+This maps physical Control to Command (and Command to Control) for those
+keyboards, covering Ctrl+A, Ctrl+T, Ctrl+C, Ctrl+V, and other app shortcuts.
+It preserves unrelated mappings and refuses conflicting custom modifier
+mappings. Run it again after connecting another swapped keyboard. The built-in
+keyboard is not changed. `--undo` removes only Alt+Tab; these per-device
+modifier mappings can be edited in Karabiner's **Simple Modifications**.
 
 ## General System Changes
 
