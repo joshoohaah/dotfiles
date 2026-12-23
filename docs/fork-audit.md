@@ -29,7 +29,7 @@ The old content is still in git history: `git show b5b7567:<path>`.
 | Was | Status | Now |
 |---|---|---|
 | Atom, Flowdock, ChefDK | Discontinued | VS Code, Slack, dropped |
-| Vagrant, VirtualBox, Test Kitchen, Berkshelf | Not part of this workflow any more | Docker Desktop, kind |
+| Vagrant, VirtualBox, Test Kitchen, Berkshelf | Not part of this workflow any more | kind, with a container runtime of your choice |
 | nvm, rbenv, rvm | One manager per language | mise (`configs/mise.toml`) |
 | `terraform` from Homebrew | No longer in Homebrew core | mise |
 | powerlevel10k | README says very limited support | starship |
@@ -38,7 +38,6 @@ The old content is still in git history: `git show b5b7567:<path>`.
 | git-up gem | Abandoned | `git up`, `gup` |
 | `aws-tools/` token scripts | GE-specific | `aws` plugin: `asp <profile>`, `acp <profile>` |
 | syntastic, neocomplete | No longer maintained | ALE |
-| `docker` cask | Renamed | `docker-desktop` |
 | Box Sync, Dashlane, Evernote, SizeUp, GPG Suite, XQuartz | Not core, or gone from Homebrew | Dropped |
 
 ## Kept from the fork

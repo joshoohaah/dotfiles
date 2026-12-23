@@ -1,6 +1,5 @@
 # Core desktop apps
-claude-code
-docker-desktop
+github-copilot-app
 google-chrome
 iterm2
 # AWS Systems Manager: shell access to EC2 without SSH
@@ -16,6 +15,6 @@ visual-studio-code
 #ghostty
 #github
 #little-snitch
-# lighter alternative to docker-desktop; install one, not both
+# container runtime; kind needs one to be running
 #orbstack
 #tailscale-app
