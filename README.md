@@ -255,7 +255,7 @@ Optional, with its own prompt. Run `./scripts/setup-input.sh` to apply it alone,
 - Don’t automatically rearrange Spaces based on most recent use
 - Remove the auto-hiding Dock delay
 - Remove the animation when hiding/showing the Dock
-- Automatically hide and show the Dock
+- Keep the Dock visible at the bottom of the screen
 - Make Dock icons of hidden applications translucent
 - Make Dock more transparent
 
