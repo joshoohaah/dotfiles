@@ -1,0 +1,846 @@
+#!/bin/bash
+
+# Updated code-review function with --cli support
+code-review() {
+	local cli_tool="q"
+	local mr_input=""
+
+	# Parse arguments
+	while [[ $# -gt 0 ]]; do
+		case $1 in
+			--cli)
+				if [[ -n "$2" && "$2" != --* ]]; then
+					cli_tool="$2"
+					shift 2
+				else
+					echo "Error: --cli requires a value (q or claude)"
+					return 1
+				fi
+				;;
+			*)
+				if [[ -z "$mr_input" ]]; then
+					mr_input="$1"
+				fi
+				shift
+				;;
+		esac
+	done
+
+	if [ -z "$mr_input" ]; then
+		echo "Usage: code-review [--cli q|claude] <mr_number> or code-review [--cli q|claude] <merge_url>"
+		return 1
+	fi
+
+	local mr_number=""
+
+	echo "🔍 Starting code review for: $mr_input (using $cli_tool CLI)"
+
+	# Check if we're already in a git repository and MR input is just a number
+	local current_repo_path=""
+	local skip_setup=false
+
+	if [[ "$mr_input" =~ ^[0-9]+$ ]] && git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+		# We're in a git repo and MR input is just a number - use current directory
+		current_repo_path="$(pwd)"
+		skip_setup=true
+		echo "📂 Using current repository: $current_repo_path"
+	fi
+
+	# Ask user if they want to set up repo locally (only for URLs and in interactive mode)
+	local setup_locally="N"
+	if [[ "$skip_setup" == false ]]; then
+		if [[ -t 0 && -t 1 ]]; then
+			echo -n "Set up repository locally for review? (y/N): "
+			read setup_locally
+		else
+			echo "Running in non-interactive mode - performing remote review only"
+		fi
+	else
+		setup_locally="Y"  # Force local setup since we're already in the repo
+	fi
+
+	if [[ $setup_locally =~ ^[Yy]$ ]]; then
+		local repo_path
+
+		if [[ "$skip_setup" == true ]]; then
+			# Use current directory since we're already in the right repo
+			repo_path="$current_repo_path"
+		else
+			echo "📁 Setting up repository locally..."
+
+			# Setup repository and get path
+			repo_path=$(code-setup --cli "$cli_tool" "$mr_input" 2>/dev/null | tail -1)
+
+			if [[ -z "$repo_path" || ! -d "$repo_path" ]]; then
+				echo "❌ Error: Could not determine repository path"
+				return 1
+			fi
+
+			echo "📂 Switching to repository: $repo_path"
+			cd "$repo_path" || return 1
+		fi
+
+		# Extract MR number
+		if [[ "$mr_input" =~ ^https?:// ]]; then
+			mr_number=$(echo "$mr_input" | sed -E 's|.*/-/merge_requests/([0-9]+).*|\1|')
+		elif [[ "$mr_input" =~ ^[0-9]+$ ]]; then
+			mr_number="$mr_input"
+		else
+			mr_number="$mr_input"
+		fi
+
+		# Checkout the MR branch for review
+		if [[ -n "$mr_number" ]]; then
+			echo "🔄 Checking out MR branch #$mr_number..."
+
+			# Switch to main branch first to avoid checkout conflicts
+			git checkout main 2>/dev/null || git checkout master 2>/dev/null || git checkout qa 2>/dev/null || true
+
+			# Fetch all remote branches to ensure we have the latest
+			git fetch origin
+
+			# Try to find and checkout the MR branch using native git
+			local branch_found=false
+
+			# Check if branch exists locally first
+			if git show-ref --verify --quiet "refs/heads/mr-$mr_number"; then
+				git checkout "mr-$mr_number"
+				branch_found=true
+			# Check for common MR branch patterns
+			elif git show-ref --verify --quiet "refs/remotes/origin/mr-$mr_number"; then
+				git checkout -b "mr-$mr_number" "origin/mr-$mr_number"
+				branch_found=true
+			elif git show-ref --verify --quiet "refs/remotes/origin/feature/mr-$mr_number"; then
+				git checkout -b "feature/mr-$mr_number" "origin/feature/mr-$mr_number"
+				branch_found=true
+			fi
+
+			# Fallback to CLI tools if native git didn't work
+			if [[ "$branch_found" == false ]]; then
+				echo "🔄 Using CLI tool to checkout MR branch..."
+				if command -v glab >/dev/null 2>&1; then
+					glab mr checkout "$mr_number"
+				elif command -v gh >/dev/null 2>&1; then
+					gh pr checkout "$mr_number"
+				fi
+			fi
+
+			echo "✅ Branch checked out successfully"
+		fi
+	fi
+
+	echo "🤖 Launching AI code review (this may take a moment)..."
+
+	# Prepare the prompt
+	local review_prompt
+	if [[ -n "$CODE_REVIEW_PROMPT" ]]; then
+		review_prompt="$CODE_REVIEW_PROMPT
+
+Review this merge: $mr_input"
+	else
+		# Fallback basic prompt if variable not found
+		review_prompt="You are an expert software engineer conducting a thorough code review. Use glab or gh CLI tools to analyze the changes and post review comments.
+
+Review this merge: $mr_input"
+	fi
+
+	# Execute with the specified CLI tool
+	if [[ "$cli_tool" == "claude" ]]; then
+		claude --dangerously-skip-permissions -p "$review_prompt"
+	else
+		q chat --no-interactive --trust-all-tools "$review_prompt"
+	fi
+}
+
+#########################################
+# Utility Functions
+
+# Create a new git repo with one README commit and CD into it
+function gitnr() { mkdir $1; cd $1; git init; touch README; git add README; git commit -mFirst-commit;}
+
+# gittyup: sync the current branch with its remote and push local commits.
+# Rebases local work on top of upstream (autostashing any dirty changes) then
+# pushes. If the branch has no upstream yet, pushes and sets it on origin.
+# usage: gittyup
+function gittyup() {
+  local branch
+  branch="$(git symbolic-ref --short HEAD 2>/dev/null)" || {
+    echo "gittyup: not on a branch (detached HEAD?)"; return 1
+  }
+  if git rev-parse --abbrev-ref --symbolic-full-name '@{u}' >/dev/null 2>&1; then
+    git pull --rebase --autostash && git push
+  else
+    echo "gittyup: no upstream for '$branch'; pushing and setting origin/$branch"
+    git push -u origin "$branch"
+  fi
+}
+
+# Do a Matrix movie effect of falling characters
+function matrix1() {
+echo -e "\e[1;40m" ; clear ; while :; do echo $LINES $COLUMNS $(( $RANDOM % $COLUMNS)) $(( $RANDOM % 72 )) ;sleep 0.05; done|gawk '{ letters="abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789@#$%^&*()"; c=$4; letter=substr(letters,c,1);a[$3]=0;for (x in a) {o=a[x];a[x]=a[x]+1; printf "\033[%s;%sH\033[2;32m%s",o,x,letter; printf "\033[%s;%sH\033[1;37m%s\033[0;0H",a[x],x,letter;if (a[x] >= $1) { a[x]=0; } }}'
+}
+
+function matrix2() {
+echo -e "\e[1;40m" ; clear ; characters=$( jot -c 94 33 | tr -d '\n' ) ; while :; do echo $LINES $COLUMNS $(( $RANDOM % $COLUMNS)) $(( $RANDOM % 72 )) $characters ;sleep 0.05; done|gawk '{ letters=$5; c=$4; letter=substr(letters,c,1);a[$3]=0;for (x in a) {o=a[x];a[x]=a[x]+1; printf "\033[%s;%sH\033[2;32m%s",o,x,letter; printf "\033[%s;%sH\033[1;37m%s\033[0;0H",a[x],x,letter;if (a[x] >= $1) { a[x]=0; } }}'
+}
+
+# Use Mac OS Preview to open a man page in a more handsome format
+function manp() {
+  man -t $1 | open -f -a /Applications/Preview.app
+}
+
+# Show normally hidden system and dotfile types of files
+# in Mac OS Finder
+function showhiddenfiles() {
+  defaults write com.apple.Finder AppleShowAllFiles YES
+  osascript -e 'tell application "Finder" to quit'
+  sleep 0.25
+  osascript -e 'tell application "Finder" to activate'
+}
+
+# Hide (back to defaults) normally hidden system and dotfile types of files
+# in Mac OS Finder
+function hidehiddenfiles() {
+  defaults write com.apple.Finder AppleShowAllFiles NO
+  osascript -e 'tell application "Finder" to quit'
+  sleep 0.25
+  osascript -e 'tell application "Finder" to activate'
+}
+
+## hammer a service with curl for a given number of times
+## usage: curlhammer $url
+function curlhammer () {
+  bot "about to hammer $1 with $2 curls ⇒";
+  echo "curl -k -s -D - $1 -o /dev/null | grep 'HTTP/1.1' | sed 's/HTTP\/1.1 //'"
+  for i in {1..$2}
+  do
+    curl -k -s -D - $1 -o /dev/null | grep 'HTTP/1.1' | sed 's/HTTP\/1.1 //'
+  done
+  bot "done"
+}
+
+## curlheader will return only a specific response header or all response headers for a given URL
+## usage: curlheader $header $url
+## usage: curlheader $url
+function curlheader() {
+  if [[ -z "$2" ]]; then
+    echo "curl -k -s -D - $1 -o /dev/null"
+    curl -k -s -D - $1 -o /dev/null:
+  else
+    echo "curl -k -s -D - $2 -o /dev/null | grep $1:"
+    curl -k -s -D - $2 -o /dev/null | grep $1:
+  fi
+}
+
+## get the timings for a curl to a URL
+## usage: curltime $url
+function curltime(){
+  curl -w "   time_namelookup:  %{time_namelookup}\n\
+      time_connect:  %{time_connect}\n\
+   time_appconnect:  %{time_appconnect}\n\
+  time_pretransfer:  %{time_pretransfer}\n\
+     time_redirect:  %{time_redirect}\n\
+time_starttransfer:  %{time_starttransfer}\n\
+--------------------------\n\
+        time_total:  %{time_total}\n" -o /dev/null -s "$1"
+}
+
+function fixperms(){
+    find . \( -name "*.sh" -or -type d \) -exec chmod 755 {} \; && find . -type f ! -name "*.sh" -exec chmod 644 {} \;
+}
+
+# Create a new directory and enter it
+function mkd() {
+  mkdir -p "$@" && cd "$_";
+}
+
+# Generate Subresource Integrity hashes.
+# 1st argument is the filename.
+# 2nd argument, optional, is the hash algorithm
+# (currently the allowed prefixes are sha256, sha384, and sha512)
+# See http://www.w3.org/TR/SRI/ and
+# https://developer.mozilla.org/docs/Web/Security/Subresource_Integrity
+function sri() {
+  if [ -z "${1}" ]; then
+    echo "ERROR: No file specified.";
+    return 1;
+  fi;
+  local algorithm="${2:-sha512}"
+  if ! echo "${algorithm}" | egrep -q "^sha(256|384|512)$"; then
+    echo "ERROR: hash algorithm must be sha256, sha384 or sha512.";
+    return 1;
+  fi;
+  local filehash=$(openssl dgst "-${algorithm}" -binary "$1" | openssl base64 -A)
+  if [ -z "${filehash}" ]; then
+    return 1;
+  fi;
+  echo "${algorithm}-${filehash}";
+}
+
+## output directory/file tree, excluding ignorables
+function tre(){
+  tree -aC -I '.git|node_modules|bower_components|.DS_Store' --dirsfirst "$@"
+}
+
+function weather() {
+  curl wttr.in/$1
+}
+function ipinfo(){
+  curl ipinfo.io/$1
+}
+
+# fo [FUZZY PATTERN] - Open the selected file with the default editor
+#   - Bypass fuzzy finder if there's only one match (--select-1)
+#   - Exit if there's no match (--exit-0)
+function fo() {
+  local files
+  IFS=$'\n' files=($(fzf-tmux --query="$1" --multi --select-1 --exit-0))
+  [[ -n "$files" ]] && ${EDITOR:-vim} "${files[@]}"
+}
+
+#########################################
+# Ghostty Project Launcher
+# Usage: proj <project-path> [theme]
+# Themes: blue, green, purple, orange, red, cyan
+# Example: proj ~/projects/my-api green
+# Example: proj ~/projects/frontend purple
+function proj() {
+  local project_path="${1:-.}"
+  local theme="${2:-blue}"
+  local theme_dir="$HOME/Library/Application Support/com.mitchellh.ghostty/themes"
+  local theme_file="$theme_dir/$theme.conf"
+
+  # Resolve to absolute path
+  if [[ "$project_path" == "." ]]; then
+    project_path="$(pwd)"
+  else
+    project_path="$(cd "$project_path" 2>/dev/null && pwd)"
+  fi
+
+  if [[ -z "$project_path" || ! -d "$project_path" ]]; then
+    echo "Error: Directory not found: $1"
+    return 1
+  fi
+
+  if [[ ! -f "$theme_file" ]]; then
+    echo "Available themes: blue, green, purple, orange, red, cyan"
+    echo "Error: Theme not found: $theme"
+    return 1
+  fi
+
+  local project_name=$(basename "$project_path")
+
+  # Theme emoji mapping
+  local emoji
+  case "$theme" in
+    blue)   emoji="🔵" ;;
+    green)  emoji="🟢" ;;
+    purple) emoji="🟣" ;;
+    orange) emoji="🟠" ;;
+    red)    emoji="🔴" ;;
+    cyan)   emoji="🩵" ;;
+    *)      emoji="⚪" ;;
+  esac
+
+  local window_title="${emoji} ${project_name}"
+
+  # Find ghostty binary
+  local ghostty_bin
+  if command -v ghostty &>/dev/null; then
+    ghostty_bin="ghostty"
+  elif [[ -x "/Applications/Ghostty.app/Contents/MacOS/ghostty" ]]; then
+    ghostty_bin="/Applications/Ghostty.app/Contents/MacOS/ghostty"
+  elif [[ -x "$HOME/Applications/Ghostty.app/Contents/MacOS/ghostty" ]]; then
+    ghostty_bin="$HOME/Applications/Ghostty.app/Contents/MacOS/ghostty"
+  elif [[ -x "$HOME/Documents/Ghostty.app/Contents/MacOS/ghostty" ]]; then
+    ghostty_bin="$HOME/Documents/Ghostty.app/Contents/MacOS/ghostty"
+  else
+    echo "Error: Ghostty not found"
+    return 1
+  fi
+
+  # Launch Ghostty with project-specific settings
+  "$ghostty_bin" \
+    --config-file="$theme_file" \
+    --title="$window_title" \
+    --working-directory="$project_path" &
+
+  disown
+  echo "Launched: $window_title"
+}
+
+# List available Ghostty themes
+function proj-themes() {
+  echo "Available Ghostty project themes:"
+  echo "  blue   - Default/main projects"
+  echo "  green  - Backend/API projects"
+  echo "  purple - Frontend/UI projects"
+  echo "  orange - DevOps/Infrastructure"
+  echo "  red    - Production/Critical"
+  echo "  cyan   - Data/Analytics"
+  echo ""
+  echo "Usage: proj <project-path> [theme]"
+  echo "Example: proj ~/projects/my-api green"
+}
+
+#########################################
+# iTerm2 tab labeling
+# Deterministic emoji + color per project name via hash.
+# Same project always gets the same visual identity across sessions.
+#
+# Usage: iproj [path]
+#   iproj .              # label current tab for this project
+#   iproj ~/projects/foo # label for a specific project
+#   iproj                # reset tab to defaults
+
+# 60 visually distinct emojis — indexed by hash of project name
+_ITERM2_EMOJI_POOL=(
+  "🔷" "🟢" "🟣" "🟠" "🔴" "🩵" "💎" "🌀" "⚡" "🔥"
+  "🌊" "🍀" "🎯" "🚀" "💜" "🧊" "🌙" "☀️" "🎲" "🏔️"
+  "🐙" "🦊" "🐺" "🦅" "🐝" "🪐" "🌵" "🍊" "🫐" "🍋"
+  "⭐" "🔮" "🎪" "🏗️" "⚓" "🛡️" "🎸" "🎭" "🧬" "🔬"
+  "💡" "🗿" "🌋" "❄️" "🌈" "🎨" "🧲" "⚙️" "🔑" "🪨"
+  "🦎" "🐋" "🦜" "🌸" "🍄" "🌿" "🪸" "🐚" "🦋" "🪻"
+)
+
+# 30 distinct tab colors — hue-spread RGB values
+_ITERM2_COLOR_POOL=(
+  "40 100 200"   # blue
+  "50 160 70"    # green
+  "140 60 180"   # purple
+  "210 130 40"   # orange
+  "190 55 55"    # red
+  "50 160 180"   # cyan
+  "180 60 120"   # magenta
+  "100 140 50"   # olive
+  "60 120 160"   # steel blue
+  "170 100 60"   # brown
+  "80 60 160"    # indigo
+  "50 180 120"   # teal
+  "200 80 80"    # coral
+  "120 100 180"  # lavender
+  "160 150 40"   # gold
+  "60 140 140"   # dark cyan
+  "180 80 160"   # orchid
+  "100 160 100"  # sage
+  "70 80 180"    # royal blue
+  "180 120 80"   # tan
+  "100 50 130"   # deep purple
+  "40 170 100"   # emerald
+  "200 100 120"  # rose
+  "80 130 60"    # forest
+  "150 80 40"    # rust
+  "60 100 130"   # slate
+  "170 60 90"    # crimson
+  "90 170 60"    # lime
+  "130 70 150"   # violet
+  "50 130 90"    # jade
+)
+
+function _iterm2_hash() {
+  # Keep eight hexadecimal digits, then explicitly interpret them as base 16
+  # so leading zeros and a-f digits work consistently in zsh arithmetic.
+  local digits
+  digits=$(printf '%s' "$1" | md5 | awk '{print $NF}' | cut -c1-8)
+  printf '%s\n' "$((16#$digits))"
+}
+
+function _iterm2_project_emoji() {
+  local hash=$(_iterm2_hash "$1")
+  local idx=$(( (hash % ${#_ITERM2_EMOJI_POOL[@]}) + 1 ))
+  echo "${_ITERM2_EMOJI_POOL[$idx]}"
+}
+
+function _iterm2_project_color() {
+  # Use a different slice of the hash for color than emoji
+  local hash=$(_iterm2_hash "color_$1")
+  local idx=$(( (hash % ${#_ITERM2_COLOR_POOL[@]}) + 1 ))
+  echo "${_ITERM2_COLOR_POOL[$idx]}"
+}
+
+function _iterm2_tab_color() {
+  local r="$1" g="$2" b="$3"
+  printf '\e]6;1;bg;red;brightness;%d\a' "$r"
+  printf '\e]6;1;bg;green;brightness;%d\a' "$g"
+  printf '\e]6;1;bg;blue;brightness;%d\a' "$b"
+}
+
+function _iterm2_tab_color_reset() {
+  printf '\e]6;1;bg;*;default\a'
+}
+
+function _iterm2_tab_title() {
+  # \e]1; sets tab title, \e]2; sets window title
+  # Set both to prevent iTerm2 shell integration from overriding
+  printf '\e]1;%s\a' "$1"
+  printf '\e]2;%s\a' "$1"
+}
+
+function _iterm2_label_tab() {
+  local project_name="$1"
+  local emoji="$(_iterm2_project_emoji "$project_name")"
+  local color_str="$(_iterm2_project_color "$project_name")"
+  local -a rgb=( ${=color_str} )
+  _iterm2_tab_color "${rgb[1]}" "${rgb[2]}" "${rgb[3]}"
+  _iterm2_tab_title "${emoji} ${project_name}"
+  echo "${emoji} ${project_name}"
+}
+
+function iproj() {
+  # Reset mode — no args
+  if [[ $# -eq 0 ]]; then
+    _iterm2_tab_color_reset
+    _iterm2_tab_title ""
+    ITERM2_PROJECT_ACTIVE=""
+    # Suppress auto-labeling until the next cd, otherwise the precmd hook
+    # re-detects the current repo and re-labels the tab on the next prompt.
+    ITERM2_MANUAL_OVERRIDE=1
+    echo "Tab reset to defaults"
+    return 0
+  fi
+
+  local project_path="$1"
+
+  if [[ "$project_path" == "." ]]; then
+    project_path="$(pwd)"
+  else
+    project_path="$(cd "$project_path" 2>/dev/null && pwd)"
+  fi
+
+  if [[ -z "$project_path" || ! -d "$project_path" ]]; then
+    echo "Error: Directory not found: $1"
+    return 1
+  fi
+
+  local project_name=$(basename "$project_path")
+  ITERM2_PROJECT_ACTIVE="$project_path"
+  local label="$(_iterm2_label_tab "$project_name")"
+  echo "iTerm2 tab: $label"
+}
+
+# Preview all project identities
+# Usage: iproj-list [directory]  (defaults to cwd)
+function iproj-list() {
+  local search_dir="${1:-$PWD}"
+  echo "Project tab identities in $search_dir:"
+  # Iterate subdirectories with find, including hidden directories, without
+  # relying on zsh glob options or bash-incompatible glob qualifiers.
+  local repo name emoji color_str
+  local -a rgb
+  while IFS= read -r repo; do
+    # -e (not -d): a worktree/submodule .git is a gitlink *file*, not a dir.
+    [[ -e "$repo/.git" ]] || continue
+    name=$(basename "$repo")
+    emoji="$(_iterm2_project_emoji "$name")"
+    color_str="$(_iterm2_project_color "$name")"
+    rgb=( ${=color_str} )
+    printf "  %s %-25s  rgb(%3d,%3d,%3d)\n" "$emoji" "$name" "${rgb[1]}" "${rgb[2]}" "${rgb[3]}"
+  done < <(find "$search_dir" -mindepth 1 -maxdepth 1 -type d 2>/dev/null)
+}
+
+# Auto-apply iTerm2 tab labels on cd — finds nearest git root
+ITERM2_PROJECT_ACTIVE=""
+# Set by `iproj` (reset) to pause auto-labeling; cleared on the next real cd.
+ITERM2_MANUAL_OVERRIDE=""
+
+function _iterm2_apply_on_cd() {
+  [[ "$TERM_PROGRAM" == "iTerm.app" ]] || return 0
+
+  local git_root=""
+  local search_dir="$PWD"
+
+  # Walk up to find the nearest .git — a directory in a normal clone, or a
+  # gitlink *file* in a worktree/submodule, so test with -e (not -d).
+  while [[ "$search_dir" != "/" ]]; do
+    if [[ -e "$search_dir/.git" ]]; then
+      git_root="$search_dir"
+      break
+    fi
+    search_dir="$(dirname "$search_dir")"
+  done
+
+  if [[ "$git_root" == "$ITERM2_PROJECT_ACTIVE" ]]; then
+    return 0
+  fi
+
+  if [[ -n "$git_root" ]]; then
+    ITERM2_PROJECT_ACTIVE="$git_root"
+    local project_name="$(basename "$git_root")"
+    _iterm2_label_tab "$project_name" > /dev/null
+  elif [[ -n "$ITERM2_PROJECT_ACTIVE" ]]; then
+    ITERM2_PROJECT_ACTIVE=""
+    _iterm2_tab_color_reset
+    _iterm2_tab_title ""
+  fi
+}
+
+# Hook registration is zsh-only (add-zsh-hook / chpwd / precmd) — guard it so
+# this shared file loads cleanly under bash too. The functions above parse
+# fine under bash; they simply never get wired up (or called) there.
+[ -n "$ZSH_VERSION" ] && autoload -U add-zsh-hook
+# A real directory change resumes auto-labeling after a manual `iproj` reset.
+function _iterm2_on_chpwd() {
+  ITERM2_MANUAL_OVERRIDE=""
+  _iterm2_apply_on_cd
+}
+[ -n "$ZSH_VERSION" ] && add-zsh-hook chpwd _iterm2_on_chpwd
+# Apply on every prompt until it sticks, then switch to a lighter keep-alive
+# iTerm2 shell integration can override tab titles, so we re-apply on precmd
+function _iterm2_precmd_label() {
+  [[ "$TERM_PROGRAM" == "iTerm.app" ]] || return 0
+  # First-prompt detection (shell started inside a repo, before any chpwd),
+  # unless the user paused labeling with `iproj`.
+  [[ -n "$ITERM2_PROJECT_ACTIVE" || -n "$ITERM2_MANUAL_OVERRIDE" ]] || _iterm2_apply_on_cd
+  # Re-apply title on each prompt to prevent iTerm2 shell integration from overriding
+  if [[ -n "$ITERM2_PROJECT_ACTIVE" ]]; then
+    local project_name="$(basename "$ITERM2_PROJECT_ACTIVE")"
+    local emoji="$(_iterm2_project_emoji "$project_name")"
+    printf '\e]1;%s\a' "${emoji} ${project_name}"
+    printf '\e]2;%s\a' "${emoji} ${project_name}"
+  fi
+}
+[ -n "$ZSH_VERSION" ] && add-zsh-hook precmd _iterm2_precmd_label
+
+#########################################
+# Ghostty Project Launcher
+# Usage: proj <project-path> [theme]
+# Themes: blue, green, purple, orange, red, cyan
+#
+# Theme resolution order:
+#   1. .ghostty-theme file in the project directory
+#   2. Named theme passed as second argument
+#   3. Default: blue
+#
+# Examples:
+#   proj ~/projects/my-api          # uses .ghostty-theme if present, else blue
+#   proj ~/projects/frontend purple # uses purple theme (ignores .ghostty-theme)
+#   proj .                          # open current dir
+
+# Find ghostty binary (shared helper)
+function _ghostty_bin() {
+  if command -v ghostty &>/dev/null; then
+    echo "ghostty"
+  elif [[ -x "/Applications/Ghostty.app/Contents/MacOS/ghostty" ]]; then
+    echo "/Applications/Ghostty.app/Contents/MacOS/ghostty"
+  elif [[ -x "$HOME/Applications/Ghostty.app/Contents/MacOS/ghostty" ]]; then
+    echo "$HOME/Applications/Ghostty.app/Contents/MacOS/ghostty"
+  elif [[ -x "$HOME/Documents/Ghostty.app/Contents/MacOS/ghostty" ]]; then
+    echo "$HOME/Documents/Ghostty.app/Contents/MacOS/ghostty"
+  fi
+}
+
+# Map theme name to emoji
+function _ghostty_theme_emoji() {
+  case "$1" in
+    blue)   echo "🔵" ;;
+    green)  echo "🟢" ;;
+    purple) echo "🟣" ;;
+    orange) echo "🟠" ;;
+    red)    echo "🔴" ;;
+    cyan)   echo "🩵" ;;
+    *)      echo "⚪" ;;
+  esac
+}
+
+# Detect theme name from a .ghostty-theme file (reads the comment header)
+function _ghostty_theme_name() {
+  local file="$1"
+  local first_line cap comment
+  first_line=$(head -1 "$file" 2>/dev/null)
+  if [[ "$first_line" =~ ^#.*-\ (.+)\ theme$ ]]; then
+    # Regex captures live in $match (zsh) or $BASH_REMATCH (bash); lowercase
+    # via tr so this works under both shells (avoids zsh-only ${x:l}).
+    [[ -n "$ZSH_VERSION" ]] && cap="${match[1]}" || cap="${BASH_REMATCH[1]}"
+    echo "$cap" | tr '[:upper:]' '[:lower:]'
+  elif [[ "$first_line" =~ ^#.*-\ (.+)$ ]]; then
+    # Try to extract a color keyword from the comment
+    comment=$(echo "${first_line#\# }" | tr '[:upper:]' '[:lower:]')
+    for color in blue green purple orange red cyan; do
+      if [[ "$comment" == *"$color"* ]]; then
+        echo "$color"
+        return
+      fi
+    done
+    echo "custom"
+  else
+    echo "custom"
+  fi
+}
+
+function proj() {
+  local project_path="${1:-.}"
+  local theme_override="$2"
+  local theme_dir="$HOME/Library/Application Support/com.mitchellh.ghostty/themes"
+
+  # Resolve to absolute path
+  if [[ "$project_path" == "." ]]; then
+    project_path="$(pwd)"
+  else
+    project_path="$(cd "$project_path" 2>/dev/null && pwd)"
+  fi
+
+  if [[ -z "$project_path" || ! -d "$project_path" ]]; then
+    echo "Error: Directory not found: $1"
+    return 1
+  fi
+
+  local ghostty_bin
+  ghostty_bin="$(_ghostty_bin)"
+  if [[ -z "$ghostty_bin" ]]; then
+    echo "Error: Ghostty not found"
+    return 1
+  fi
+
+  local theme_file=""
+  local theme_name=""
+
+  # Theme resolution: explicit arg > .ghostty-theme > default
+  if [[ -n "$theme_override" ]]; then
+    theme_file="$theme_dir/$theme_override.conf"
+    theme_name="$theme_override"
+    if [[ ! -f "$theme_file" ]]; then
+      echo "Available themes: blue, green, purple, orange, red, cyan"
+      echo "Error: Theme not found: $theme_override"
+      return 1
+    fi
+  elif [[ -f "$project_path/.ghostty-theme" ]]; then
+    theme_file="$project_path/.ghostty-theme"
+    theme_name="$(_ghostty_theme_name "$theme_file")"
+  else
+    theme_name="blue"
+    theme_file="$theme_dir/blue.conf"
+  fi
+
+  local project_name=$(basename "$project_path")
+  local emoji="$(_ghostty_theme_emoji "$theme_name")"
+  local window_title="${emoji} ${project_name}"
+
+  "$ghostty_bin" \
+    --config-file="$theme_file" \
+    --title="$window_title" \
+    --working-directory="$project_path" &>/dev/null &
+
+  disown
+  echo "Launched: $window_title"
+}
+
+# List available Ghostty themes
+function proj-themes() {
+  echo "Available Ghostty project themes:"
+  echo "  blue   🔵 Default/main projects"
+  echo "  green  🟢 Backend/API projects"
+  echo "  purple 🟣 Frontend/UI projects"
+  echo "  orange 🟠 DevOps/Infrastructure"
+  echo "  red    🔴 Production/Critical"
+  echo "  cyan   🩵 Data/Analytics"
+  echo ""
+  echo "Or drop a .ghostty-theme file in any project directory."
+  echo ""
+  echo "Usage: proj <project-path> [theme]"
+  echo "Example: proj ~/projects/my-api green"
+  echo "Example: proj ~/projects/PortOS        # auto-detects .ghostty-theme"
+}
+
+#########################################
+# Ghostty auto-theme on cd
+# Walks up from cwd to find nearest .ghostty-theme and applies colors
+# via OSC escape sequences. Reverts to defaults when leaving a themed dir.
+
+GHOSTTY_THEME_ACTIVE=""
+
+function _ghostty_apply_osc() {
+  # Only run inside Ghostty
+  [[ "$TERM_PROGRAM" == "ghostty" ]] || return 0
+
+  local theme_file=""
+  local search_dir="$PWD"
+
+  # Walk up to find nearest .ghostty-theme
+  while [[ "$search_dir" != "/" ]]; do
+    if [[ -f "$search_dir/.ghostty-theme" ]]; then
+      theme_file="$search_dir/.ghostty-theme"
+      break
+    fi
+    search_dir="$(dirname "$search_dir")"
+  done
+
+  # Same theme already active — skip
+  if [[ "$theme_file" == "$GHOSTTY_THEME_ACTIVE" ]]; then
+    return 0
+  fi
+
+  if [[ -n "$theme_file" ]]; then
+    # Switching directly between two themed dirs: reset first, else palette/
+    # foreground keys the new theme omits bleed through from the previous one.
+    [[ -n "$GHOSTTY_THEME_ACTIVE" ]] && _ghostty_reset_colors
+    GHOSTTY_THEME_ACTIVE="$theme_file"
+    _ghostty_set_colors "$theme_file"
+    # Set tab title to project name with theme emoji
+    local project_dir="$(dirname "$theme_file")"
+    local project_name="$(basename "$project_dir")"
+    local theme_name="$(_ghostty_theme_name "$theme_file")"
+    local emoji="$(_ghostty_theme_emoji "$theme_name")"
+    printf '\e]2;%s\a' "${emoji} ${project_name}"
+  elif [[ -n "$GHOSTTY_THEME_ACTIVE" ]]; then
+    # Left a themed directory — reset to defaults
+    GHOSTTY_THEME_ACTIVE=""
+    _ghostty_reset_colors
+    # Reset title (empty string restores default behavior)
+    printf '\e]2;%s\a' ""
+  fi
+}
+
+function _ghostty_set_colors() {
+  local file="$1"
+  while IFS= read -r line; do
+    # Skip comments and empty lines
+    [[ "$line" =~ ^[[:space:]]*# ]] && continue
+    [[ -z "${line// /}" ]] && continue
+
+    local key="${line%%=*}"
+    # Strip up to the first '=' only (no space required) — Ghostty config
+    # accepts `key=value` with or without spaces around '='; the space-then
+    # trim below normalizes either form.
+    local val="${line#*=}"
+    key="${key// /}"
+    val="${val// /}"
+
+    case "$key" in
+      foreground)
+        [[ "$val" != \#* ]] && val="#$val"
+        printf '\e]10;%s\a' "$val"
+        ;;
+      background)
+        [[ "$val" != \#* ]] && val="#$val"
+        printf '\e]11;%s\a' "$val"
+        ;;
+      cursor-color)
+        [[ "$val" != \#* ]] && val="#$val"
+        printf '\e]12;%s\a' "$val"
+        ;;
+      palette)
+        # val format: "N=#RRGGBB" e.g. "0=#0f0f0f"
+        local idx="${val%%=*}"
+        local color="${val#*=}"
+        [[ "$color" != \#* ]] && color="#$color"
+        printf '\e]4;%s;%s\a' "$idx" "$color"
+        ;;
+    esac
+  done < "$file"
+}
+
+function _ghostty_reset_colors() {
+  # Reset foreground, background, cursor to terminal defaults
+  printf '\e]110\a'   # reset foreground
+  printf '\e]111\a'   # reset background
+  printf '\e]112\a'   # reset cursor
+  # Reset all 16 palette colors
+  printf '\e]104\a'   # reset all palette entries
+}
+
+# Register the chpwd hook
+[ -n "$ZSH_VERSION" ] && autoload -U add-zsh-hook
+[ -n "$ZSH_VERSION" ] && add-zsh-hook chpwd _ghostty_apply_osc
+
+# Apply on shell startup too (in case shell starts in a themed directory)
+_ghostty_apply_osc

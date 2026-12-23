@@ -1,44 +1,16 @@
+# Enable Powerlevel10k instant prompt. Should stay close to the top of ~/.zshrc.
+# Initialization code that may require console input (password prompts, [y/n]
+# confirmations, etc.) must go above this block; everything else may go below.
+typeset -g POWERLEVEL9K_INSTANT_PROMPT=quiet
+if [[ -r "${XDG_CACHE_HOME:-$HOME/.cache}/p10k-instant-prompt-${(%):-%n}.zsh" ]]; then
+  source "${XDG_CACHE_HOME:-$HOME/.cache}/p10k-instant-prompt-${(%):-%n}.zsh"
+fi
+
 # Path to your oh-my-zsh configuration.
 export ZSH=$HOME/.dotfiles/oh-my-zsh
-# # if you want to use this, change your non-ascii font to Droid Sans Mono for Awesome
-# POWERLEVEL9K_MODE='awesome-fontconfig'
-export ZSH_THEME="spaceship"
-
-#### Powerlevel9k theme start ####
-# # if you want to use this, change your non-ascii font to Droid Sans Mono for Awesome
-# POWERLEVEL9K_MODE='awesome-fontconfig'
-# export ZSH_THEME="powerlevel9k/powerlevel9k"
-# POWERLEVEL9K_SHORTEN_DIR_LENGTH=2
-# # https://github.com/bhilburn/powerlevel9k#customizing-prompt-segments
-# # https://github.com/bhilburn/powerlevel9k/wiki/Stylizing-Your-Prompt
-# POWERLEVEL9K_VCS_UNTRACKED_ICON='\u25CF'
-# POWERLEVEL9K_VCS_UNSTAGED_ICON='\u00b1'
-# POWERLEVEL9K_VCS_INCOMING_CHANGES_ICON='\u2193'
-# POWERLEVEL9K_VCS_OUTGOING_CHANGES_ICON='\u2191'
-# POWERLEVEL9K_VCS_COMMIT_ICON="\uf417"
-# POWERLEVEL9K_MULTILINE_FIRST_PROMPT_PREFIX="%F{blue}\u256D\u2500%F{white}"
-# POWERLEVEL9K_MULTILINE_SECOND_PROMPT_PREFIX="%F{blue}\u2570\uf460%F{white} "
-# POWERLEVEL9K_LEFT_PROMPT_ELEMENTS=(os_icon ssh root_indicator dir vcs status time)
-# # POWERLEVEL9K_LEFT_PROMPT_ELEMENTS=(context os_icon ssh root_indicator dir vcs)
-# POWERLEVEL9K_RIGHT_PROMPT_ELEMENTS=(command_execution_time)
-
-# # POWERLEVEL9K_LEFT_PROMPT_ELEMENTS=(dir vcs status)
-# # POWERLEVEL9K_RIGHT_PROMPT_ELEMENTS=(time)
-# # colorcode test
-# # for code ({000..255}) print -P -- "$code: %F{$code}This is how your text would look like%f"
-# POWERLEVEL9K_NVM_FOREGROUND='000'
-# POWERLEVEL9K_NVM_BACKGROUND='072'
-# POWERLEVEL9K_SHOW_CHANGESET=true
-# POWERLEVEL9K_SHORTEN_STRATEGY="truncate_left"
-# # POWERLEVEL9K_LEFT_PROMPT_ELEMENTS=(dir nvm vcs)
-# # POWERLEVEL9K_RIGHT_PROMPT_ELEMENTS=(status history time)
-# # # colorcode test
-# # # for code ({000..255}) print -P -- "$code: %F{$code}This is how your text would look like%f"
-# # POWERLEVEL9K_NVM_FOREGROUND='000'
-# # POWERLEVEL9K_NVM_BACKGROUND='072'
-# # POWERLEVEL9K_SHOW_CHANGESET=true
-# # #export ZSH_THEME="random"
-#### Powerlevel9k theme end ####
+export ZSH_THEME="powerlevel10k/powerlevel10k"
+# export ZSH_THEME="agnoster"
+#export ZSH_THEME="random"
 
 # Set to this to use case-sensitive completion
 export CASE_SENSITIVE="true"
@@ -54,37 +26,44 @@ export DISABLE_AUTO_TITLE="true"
 
 # Which plugins would you like to load? (plugins can be found in ~/.dotfiles/oh-my-zsh/plugins/*)
 # Example format: plugins=(rails git textmate ruby lighthouse)
-plugins=(autojump chucknorris colorize compleat dirpersist docker docker-compose docker-machine git history cp git-extras gem bundler osx ruby rvm rails sudo history-substring-search last-working-dir vagrant zsh-completions zsh-history-substring-search zsh-autosuggestions zsh-syntax-highlighting zsh-syntax-highlighting-filetypes)
-# plugins=(autojump colorize compleat dirpersist docker docker-compose git gulp history cp git-extras gem bundler osx ruby rvm rails sudo history-substring-search last-working-dir vagrant zsh-completions zsh-history-substring-search zsh-autosuggestions zsh-syntax-highlighting zsh-syntax-highlighting-filetypes warhol)
-# plugins=(colorize autojump git history cp git-extras zsh-autosuggestions zsh-syntax-highlighting zsh-syntax-highlighting-filetypes)
+plugins=(colorize compleat dirpersist autojump git gulp history cp)
 
 source $ZSH/oh-my-zsh.sh
 
-test -e "${HOME}/.iterm2_shell_integration.zsh" && source "${HOME}/.iterm2_shell_integration.zsh"
-
-source /usr/local/opt/nvm/nvm.sh
-
 autoload -U add-zsh-hook
-load-nvmrc() {
-  if [[ -f .nvmrc && -r .nvmrc ]]; then
-    nvm use &> /dev/null
-  elif [[ $(nvm version) != $(nvm version default)  ]]; then
-    nvm use default &> /dev/null
-  fi
-}
-add-zsh-hook chpwd load-nvmrc
-load-nvmrc
+
+#export NVM_DIR="$HOME/.nvm"
+#[ -s "/opt/homebrew/opt/nvm/nvm.sh" ] && \. "/opt/homebrew/opt/nvm/nvm.sh"  # This loads nvm
+#[ -s "/opt/homebrew/opt/nvm/etc/bash_completion.d/nvm" ] && \. "/opt/homebrew/opt/nvm/etc/bash_completion.d/nvm"  # This loads nvm bash_completion
+
+
+#load-nvmrc() {
+#  if [[ -f .nvmrc && -r .nvmrc ]]; then
+#    nvm use &> /dev/null
+#  else
+#    nvm use stable
+#  fi
+#}
+#add-zsh-hook chpwd load-nvmrc
+#load-nvmrc
 
 # Customize to your needs...
 unsetopt correct
 
-# integrate rbenv
-eval "$(rbenv init -)"
-
 # run fortune on new terminal :)
-# fortune
-# fortune | cowsay -f tux | lolcat
+#fortune
 
-  # Set Spaceship ZSH as a prompt
-  autoload -U promptinit; promptinit
-  prompt spaceship
+#export GEMINI_SANDBOX=docker
+
+# NVM initialization (added by install.sh)
+export NVM_DIR="$HOME/.nvm"
+[ -s "/opt/homebrew/opt/nvm/nvm.sh" ] && \. "/opt/homebrew/opt/nvm/nvm.sh"
+
+# To customize prompt, run `p10k configure` or edit ~/.p10k.zsh.
+[[ ! -f ~/.p10k.zsh ]] || source ~/.p10k.zsh
+export PATH="$HOME/.local/bin:$PATH"
+
+# Machine-local shell settings — NOT tracked, NOT synced to other machines.
+# Put private/proprietary or per-machine config in ~/.zshrc.local (created by
+# install.sh). Keeps this committed .zshrc clean across machines.
+[ -f ~/.zshrc.local ] && source ~/.zshrc.local

@@ -1,9 +1,9 @@
-[user]
-	name = Schneider, Joshua P (Josh)
-	email = josh.schneider@ge.com
-[github]
-  # https://github.com/blog/180-local-github-config
-  user = joshschneider
+# Your personal identity (name, email, github user) is NOT stored in this
+# tracked file. install.sh writes it to ~/.gitconfig.local, which is pulled in
+# via the [include] at the bottom of this file. This keeps your identity out of
+# version control and lets `git pull` on the dotfiles repo stay clean.
+# See `git help config` (the "Includes" section). A missing include file is
+# silently ignored, so this is safe even before you set your identity.
 [color]
 # ui = true is a superset of all the more specific color options
 #  as documented at http://book.git-scm.com/5_customizing_git.html
@@ -37,7 +37,10 @@
   fontdiff = -family Monaco -size 10 -weight normal -slant roman -underline 0 -overstrike 0
 
 [core]
-  excludesfile = ~/.gitignore
+  # Global ignore lives in ~/.gitignore.local (untracked, machine-local) so each
+  # machine can add private/proprietary entries without committing them.
+  # install.sh seeds it from the shared baseline (homedir/.gitignore).
+  excludesfile = ~/.gitignore.local
   quotepath = false
   # line endings
   # force LF during add
@@ -47,7 +50,7 @@
   safecrlf = warn
   # prevent crlf (then you will have to deal with the problem -- dos2unix, etc)
   #safecrlf = true
-	editor = code --wait
+  editor = vim
   #editor = subl -w
 
 [alias]
@@ -55,7 +58,9 @@
   co = checkout
   d = diff --color-words
   cam = commit -a -m
-  upm = !git fetch origin && git merge origin/master
+  upm = !git fetch upstream && git merge upstream/main
+  # new standard to replace the deprecated git-up gem package:
+  up = pull --rebase --autostash
 
   # least used
   br = branch -a
@@ -66,8 +71,8 @@
   dc = diff --staged
   dw = diff --word-diff
   dcw = diff --color-words
-  dm = !git diff | code
-  # dv = !git diff | vim
+  dm = !git diff | subl
+  dv = !git diff | vim
   who = shortlog -s --
   ph = push
   pl = pull
@@ -93,7 +98,6 @@
   logr2 = log --stat -M -2
   logit = log --stat -M
   scrub = !git reset --hard && git clean -fd
-  pub = !git pub checkout master && git pull && git checkout dev && git rebase master && git checkout master && git merge dev && git wtf
   cs = status
   rv = remote -v
   lwr = log --stat -C
@@ -117,7 +121,7 @@
   blg = log --graph --decorate --all --abbrev-commit --pretty=oneline
   slog = log --graph --simplify-by-decoration --all --abbrev-commit --pretty=oneline
   lgso = log --graph --date=short --pretty=format:'%C(yellow)%h%Creset %cn%x09%cd %s%C(green bold)%d'
-  ro = !git fetch origin && git reset --hard origin/master
+  ro = !git fetch origin && git reset --hard origin/main
   shorten = "!sh -c 'curl -i http://git.io -F url=$1' -"
   pushnotes = !sh -c 'git push $1 refs/notes/*' -
   fetchnotes = !sh -c 'git fetch $1 refs/notes/*:refs/notes/*' -
@@ -148,6 +152,7 @@
   cob = checkout -b
   sno = show --name-only
   logsimple = log --graph --abbrev-commit --pretty=oneline --all --decorate
+  again = !git commit -a -m \"😭 once more, with feeling\" && git push
 [apply]
   whitespace = nowarn
 
@@ -158,21 +163,16 @@
 [difftool]
   prompt = false
 
-# [diff]
-#   tool = vimdiff
-
-[init]
-  templatedir = ~/.dotfiles/.git_template
-
-# [mergetool]
-#   prompt = false
-#   keepBackup = false
-
-# [merge]
-# 	tool = vimdiff
-#   # Always show a diffstat at the end of a merge
-#   stat = true
-#   conflictstyle = diff3
+[diff]
+  tool = vimdiff
+[merge]
+    tool = vscode
+[mergetool "vscode"]
+    cmd = code --wait $MERGED
+[diff]
+    tool = vscode
+[difftool "vscode"]
+    cmd = code --wait --diff $LOCAL $REMOTE
 
 [branch]
     # Automatically set up pull to be --rebase
@@ -199,3 +199,13 @@
 	smudge = git-lfs smudge -- %f
   required = true
 	process = git-lfs filter-process
+[pull]
+	rebase = true
+
+# Local, untracked overrides — your git identity and anything machine-specific.
+# Written by install.sh (see ~/.gitconfig.local). Values here override the
+# settings above. For multiple identities per directory, use includeIf, e.g.:
+#   [includeIf "gitdir:~/work/"]
+#     path = ~/.gitconfig.work
+[include]
+	path = ~/.gitconfig.local
