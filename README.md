@@ -199,11 +199,17 @@ python3 ./scripts/setup-app-switching.py
 ```
 
 Open Karabiner-Elements and complete its requested macOS permissions and driver
-approval. Rules are added to the selected profile, with existing configuration
+approval. In **Devices**, enable **Modify events** for the keyboard you use.
+Keyboards that also expose a pointing device (such as the Corsair K70) may have
+this disabled by default; their keys bypass the Alt+Tab rule until it is enabled.
+Rules are added to the selected profile, with existing configuration
 backed up. Remove only the dotfiles rule with
 `python3 ./scripts/setup-app-switching.py --undo`. No AltTab app is installed.
 
 `./scripts/swap-ctrl-command.py` swaps Control and Command on external keyboards, so Ctrl+C, Ctrl+V, Ctrl+F and Ctrl+L work as on Windows. It asks per keyboard, takes effect at the next login, and also has `--undo`.
+With that swap enabled, the physical Control key sends Command, so Control+Tab
+invokes the native app switcher and the key labeled Command sends Control.
+The Karabiner Alt+Tab rule leaves Control+C, Control+V, and Alt+Space unchanged.
 
 ## General System Changes
 
