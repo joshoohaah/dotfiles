@@ -393,6 +393,11 @@ if [[ $response =~ (y|yes|Y) ]]; then
   ./scripts/setup-input.sh || warn "could not apply the input settings; run ./scripts/setup-input.sh to retry"
 fi
 
+read -r -p "Swap Control and Command on an external keyboard, so Ctrl+C and Ctrl+F work like Windows? [y|N] " response
+if [[ $response =~ (y|yes|Y) ]]; then
+  ./scripts/swap-ctrl-command.py || warn "keyboard not changed; run ./scripts/swap-ctrl-command.py to retry"
+fi
+
 bot "OS Configuration"
 read -r -p "Do you want to update the system configurations? [y|N] " response
 if [[ -z $response || $response =~ ^(n|N) ]]; then

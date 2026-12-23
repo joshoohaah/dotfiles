@@ -204,6 +204,8 @@ Optional, with its own prompt. Run `./scripts/setup-input.sh` to apply it alone,
 - Open Spotlight with Alt+Space (Option+Space) instead of Command+Space
 - Copy a screen clipping with Alt+Shift+S instead of Control+Command+Shift+4
 
+`./scripts/swap-ctrl-command.py` swaps Control and Command on external keyboards, so Ctrl+C, Ctrl+V, Ctrl+F and Ctrl+L work as on Windows. It asks per keyboard, takes effect at the next login, and also has `--undo`.
+
 ## General System Changes
 
 - Disable the sound effects on boot
