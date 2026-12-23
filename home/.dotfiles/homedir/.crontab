@@ -1,3 +1,0 @@
-# Optional: load with `crontab ~/.crontab`. cron has a minimal PATH, so use full paths.
-# brew nightly metadata refresh; run `brew upgrade` yourself when it suits you
-0 3 * * *  /opt/homebrew/bin/brew update
