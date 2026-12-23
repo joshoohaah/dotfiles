@@ -202,6 +202,7 @@ Optional, with its own prompt. Run `./scripts/setup-input.sh` to apply it alone,
 
 - Scroll in the traditional (Windows) direction, for both mouse and trackpad
 - Open Spotlight with Alt+Space (Option+Space) instead of Command+Space
+- Copy a screen clipping with Alt+Shift+S instead of Control+Command+Shift+4
 
 ## General System Changes
 

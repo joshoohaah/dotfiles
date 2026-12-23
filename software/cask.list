@@ -1,10 +1,14 @@
 # Core desktop apps
+# Windows-style Alt+Tab window switcher
+alt-tab
 github-copilot-app
 google-chrome
 iterm2
 podman-desktop
 # AWS Systems Manager: shell access to EC2 without SSH
 session-manager-plugin
+# screenshots with markup (ShareX is Windows-only)
+shottr
 slack
 visual-studio-code
 
