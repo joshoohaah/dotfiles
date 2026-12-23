@@ -1,6 +1,6 @@
 # Core desktop apps
-# Windows-style Alt+Tab window switcher
-alt-tab
+# DisplayLink dock, adapter, and monitor driver
+displaylink
 github-copilot-app
 google-chrome
 iterm2

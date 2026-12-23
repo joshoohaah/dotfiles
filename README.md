@@ -345,6 +345,10 @@ Additional software is configured in simple list files within the `software/` di
 
 Each file contains one package per line, with `#` for comments.
 
+The desktop apps list includes the DisplayLink driver. Installing it accepts
+[Synaptics' license](https://www.synaptics.com/products/displaylink-graphics/downloads/macos-connectivity-18)
+and requires a restart to finish installation.
+
 ## .BrewFile Support
 
 You can add additional Homebrew packages by creating a `.BrewFile` in the `homedir/` directory. This file should contain one package per line, with comments starting with `#`.
