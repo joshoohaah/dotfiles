@@ -41,6 +41,8 @@ You don't need to install or configure anything upfront! This works with a brand
 
 <!-- END doctoc generated TOC please keep comment here to allow auto update -->
 
+> This fork targets Apple Silicon Macs and a core DevOps stack. See [docs/fork-audit.md](docs/fork-audit.md) for how it differs from upstream and why.
+
 # Forget About Manual Configuration!
 
 Don't you hate getting a new laptop or joining a new team and then spending a whole day setting up your system preferences and tools? Me too. That's why we automate; we did it once and we don't want to have to do it again.
@@ -52,7 +54,7 @@ When I finish with your machine, you will be able to look at your command-line i
 ![iTerm Screenshot](img/term.png)
 
 Check out how your shell prompt includes the full path, node.js version & the working git branch along with a lot of other info!
-We use powerlevel10k for command prompt, so customization of what you want is easily changable in `./.zshrc`
+We use [starship](https://starship.rs) for the command prompt; customize it in `configs/starship.toml`
 The top terminal is using vim as a full replacement IDE.
 The bottom left two are git terminals.
 The bottom right is running `vtop`
@@ -75,7 +77,7 @@ To launch fullscreen, hit `Command + Enter` in iTerm, then use `Command + d` and
 > The creator of this repo has a high tolerance for nuking his machine and starting over. If you have a low tolerance for this, proceed with caution.
 
 ```bash
-git clone --recurse-submodules https://github.com/atomantic/dotfiles ~/.dotfiles
+git clone --recurse-submodules https://github.com/joshoohaah/dotfiles ~/.dotfiles
 cd ~/.dotfiles;
 # run this using terminal (not iTerm, lest iTerm settings get discarded on exit)
 ./install.sh
@@ -190,13 +192,12 @@ The following will only happen if you agree on the prompt
 - Enable firewall
 - Enable firewall stealth mode (no response to ICMP / ping requests)
 - Disable remote apple events
-- Disable wake-on modem
+- Touch ID for sudo (optional)
 - Disable wake-on LAN
 - Disable guest account login
 
 ## General System Changes
 
-- always boot in verbose mode (not MacOS GUI mode)
 - Disable the sound effects on boot
 - Expand save panel by default
 - Expand print panel by default
@@ -305,7 +306,6 @@ The following will only happen if you agree on the prompt
 
 ## Dashboard, iCal, TextEdit, and Disk Utility
 
-- Enable Dashboard dev mode (allows keeping widgets on the desktop)
 - Use plain text mode for new TextEdit documents
 - Open and save files as UTF-8 in TextEdit
 - Enable the debug menu in Disk Utility
@@ -323,7 +323,7 @@ The following will only happen if you agree on the prompt
 
 # Software Installation
 
-homebrew, fontconfig, git, nvm (node + npm), and zsh (latest) are all installed inside the `install.sh` as foundational software.
+`install.sh` installs Homebrew first, then asks about each group below. Node, Python, Go, Terraform and tflint are versioned in `configs/mise.toml`.
 
 Additional software is configured in simple list files within the `software/` directory and can be customized in your own fork/branch:
 

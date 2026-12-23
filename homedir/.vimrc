@@ -20,6 +20,8 @@ filetype off                  " required
 
 " set the runtime path to include Vundle and initialize
 set rtp+=~/.vim/bundle/Vundle.vim
+" fzf itself comes from Homebrew; fzf.vim builds on it
+set rtp+=/opt/homebrew/opt/fzf
 call vundle#begin()
 
 " Keep Plugin commands between vundle#begin/end.
@@ -38,22 +40,26 @@ Plugin 'airblade/vim-gitgutter'
 Plugin 'tpope/vim-surround'
 Plugin 'dkprice/vim-easygrep'
 Plugin 'editorconfig/editorconfig-vim'
+Plugin 'wesQ3/vim-windowswap'
+Plugin 'jeetsukumaran/vim-buffergator'
+Plugin 'benmills/vimux'
+Plugin 'SirVer/ultisnips'
+Plugin 'junegunn/fzf.vim'
+Plugin 'ryanoasis/vim-devicons'
 " visual undo list
 Plugin 'sjl/gundo.vim'
 " Plugin 'majutsushi/tagbar'
-" markdown preview: opens browser with live reload when vim opens .md
-Plugin 'suan/vim-instant-markdown'
 Plugin 'godlygeek/tabular'
 " language tools
-Plugin 'scrooloose/syntastic'
+Plugin 'dense-analysis/ale'
+Plugin 'hashivim/vim-terraform'
 " Plugin 'millermedeiros/vim-esformatter'
 " Plugin 'digitaltoad/vim-pug'
 " Plugin 'elzr/vim-json'
 " Plugin 'SirVer/ultisnips'
 " Plugin 'sheerun/vim-polyglot'
 " plugins from http://vim-scripts.org/vim/scripts.html
-Plugin 'node.js'
-Plugin 'SuperTab'
+Plugin 'ervandew/supertab'
 " Git plugin not hosted on GitHub
 " Plugin 'git://git.wincent.com/command-t.git'
 " git repos on your local machine (i.e. when working on your own plugin)
@@ -315,25 +321,11 @@ augroup ProjectDrawer
 augroup END
 
 """"""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""
-" Syntastic
+" ALE (linting; replaces syntastic, which is no longer maintained)
 """"""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""
-set statusline+=%#warningmsg#
-set statusline+=%{SyntasticStatuslineFlag()}
-set statusline+=%*
+let g:ale_virtualtext_cursor = 0
+let g:airline#extensions#ale#enabled = 1
 
-let g:syntastic_html_tidy_quiet_messages = { "level": "warnings" }
-let g:syntastic_html_tidy_ignore_errors = [ '<template> is not recognized!' ]
-
-let g:syntastic_always_populate_loc_list = 1
-let g:syntastic_auto_loc_list = 1
-let g:syntastic_check_on_open = 1
-"let g:syntastic_check_on_wq = 0
-let g:syntastic_enable_eslint_checker = 1
-let g:syntastic_javascript_checkers = ['eslint']
-let g:syntastic_enable_tslint_checker = 1
-"let g:syntastic_typescript_checkers = ['tslint', 'tsc']
-let g:syntastic_enable_pug_checker = 1
-let g:syntastic_pug_checkers = ['jade','pug']
 """"""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""
 " Other
 """"""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""

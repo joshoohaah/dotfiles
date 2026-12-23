@@ -50,8 +50,8 @@
   safecrlf = warn
   # prevent crlf (then you will have to deal with the problem -- dos2unix, etc)
   #safecrlf = true
-  editor = vim
-  #editor = subl -w
+  # no editor here: git falls back to $EDITOR (see .shellvars)
+  pager = "if command -v delta >/dev/null; then delta; else less -FRX; fi"
 
 [alias]
   # most commonly used
@@ -71,7 +71,7 @@
   dc = diff --staged
   dw = diff --word-diff
   dcw = diff --color-words
-  dm = !git diff | subl
+  dm = !git --no-pager diff --no-color | code -
   dv = !git diff | vim
   who = shortlog -s --
   ph = push
@@ -122,7 +122,6 @@
   slog = log --graph --simplify-by-decoration --all --abbrev-commit --pretty=oneline
   lgso = log --graph --date=short --pretty=format:'%C(yellow)%h%Creset %cn%x09%cd %s%C(green bold)%d'
   ro = !git fetch origin && git reset --hard origin/main
-  shorten = "!sh -c 'curl -i http://git.io -F url=$1' -"
   pushnotes = !sh -c 'git push $1 refs/notes/*' -
   fetchnotes = !sh -c 'git fetch $1 refs/notes/*:refs/notes/*' -
   showignored = clean -ndX
@@ -163,10 +162,17 @@
 [difftool]
   prompt = false
 
-[diff]
-  tool = vimdiff
+[delta]
+  navigate = true
+
+[init]
+  defaultBranch = main
+[fetch]
+  prune = true
 [merge]
     tool = vscode
+    # Show the common ancestor in conflicts
+    conflictstyle = zdiff3
 [mergetool "vscode"]
     cmd = code --wait $MERGED
 [diff]
@@ -179,20 +185,17 @@
     # autosetuprebase = always
 
 [credential]
-    # cache creds (git help credential-cache)
-  helper = cache
+    # macOS Keychain
+  helper = osxkeychain
 
 [filter "tabspace"]
   clean = expand -t 4
 
 [push]
-  default = matching
+  # only the current branch; "matching" pushes every branch that exists on both sides
+  default = simple
+  autoSetupRemote = true
 	followTags = true
-
-[filter "media"]
-  required = true
-  clean = git media clean %f
-  smudge = git media smudge %f
 
 [filter "lfs"]
 	clean = git-lfs clean -- %f

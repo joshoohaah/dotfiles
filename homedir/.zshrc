@@ -1,69 +1,47 @@
-# Enable Powerlevel10k instant prompt. Should stay close to the top of ~/.zshrc.
-# Initialization code that may require console input (password prompts, [y/n]
-# confirmations, etc.) must go above this block; everything else may go below.
-typeset -g POWERLEVEL9K_INSTANT_PROMPT=quiet
-if [[ -r "${XDG_CACHE_HOME:-$HOME/.cache}/p10k-instant-prompt-${(%):-%n}.zsh" ]]; then
-  source "${XDG_CACHE_HOME:-$HOME/.cache}/p10k-instant-prompt-${(%):-%n}.zsh"
-fi
-
 # Path to your oh-my-zsh configuration.
 export ZSH=$HOME/.dotfiles/oh-my-zsh
-export ZSH_THEME="powerlevel10k/powerlevel10k"
-# export ZSH_THEME="agnoster"
-#export ZSH_THEME="random"
+# The prompt is starship (see the end of this file), so no oh-my-zsh theme.
+export ZSH_THEME=""
 
 # Set to this to use case-sensitive completion
 export CASE_SENSITIVE="true"
 
-# disable weekly auto-update checks
-# export DISABLE_AUTO_UPDATE="true"
-
-# disable colors in ls
-# export DISABLE_LS_COLORS="true"
+# oh-my-zsh is a pinned submodule; ./update.sh moves it.
+zstyle ':omz:update' mode disabled
 
 # disable autosetting terminal title.
 export DISABLE_AUTO_TITLE="true"
 
-# Which plugins would you like to load? (plugins can be found in ~/.dotfiles/oh-my-zsh/plugins/*)
-# Example format: plugins=(rails git textmate ruby lighthouse)
-plugins=(colorize compleat dirpersist autojump git gulp history cp)
+# plugins can be found in ~/.dotfiles/oh-my-zsh/plugins/*
+# aws: `asp <profile>` switches profile, `acp <profile>` exports its credentials
+plugins=(aws colorize cp docker docker-compose git helm history history-substring-search kubectl sudo terraform)
 
 source $ZSH/oh-my-zsh.sh
 
-autoload -U add-zsh-hook
-
-#export NVM_DIR="$HOME/.nvm"
-#[ -s "/opt/homebrew/opt/nvm/nvm.sh" ] && \. "/opt/homebrew/opt/nvm/nvm.sh"  # This loads nvm
-#[ -s "/opt/homebrew/opt/nvm/etc/bash_completion.d/nvm" ] && \. "/opt/homebrew/opt/nvm/etc/bash_completion.d/nvm"  # This loads nvm bash_completion
-
-
-#load-nvmrc() {
-#  if [[ -f .nvmrc && -r .nvmrc ]]; then
-#    nvm use &> /dev/null
-#  else
-#    nvm use stable
-#  fi
-#}
-#add-zsh-hook chpwd load-nvmrc
-#load-nvmrc
-
-# Customize to your needs...
 unsetopt correct
 
-# run fortune on new terminal :)
-#fortune
-
-#export GEMINI_SANDBOX=docker
-
-# NVM initialization (added by install.sh)
-export NVM_DIR="$HOME/.nvm"
-[ -s "/opt/homebrew/opt/nvm/nvm.sh" ] && \. "/opt/homebrew/opt/nvm/nvm.sh"
-
-# To customize prompt, run `p10k configure` or edit ~/.p10k.zsh.
-[[ ! -f ~/.p10k.zsh ]] || source ~/.p10k.zsh
 export PATH="$HOME/.local/bin:$PATH"
+
+# Runtime versions (node, python, go, terraform) come from configs/mise.toml,
+# or from a project's own mise.toml, .nvmrc, .python-version or .terraform-version.
+(( $+commands[mise] )) && eval "$(mise activate zsh)"
+(( $+commands[fzf] )) && source <(fzf --zsh)
+# `z <part of a path>` jumps to a directory; replaces z-zsh and autojump
+(( $+commands[zoxide] )) && eval "$(zoxide init zsh)"
+
+# Fork-specific functions and aliases, after oh-my-zsh so they take precedence.
+[ -f ~/.shellfn_additional ] && source ~/.shellfn_additional
+[ -f ~/.shellaliases_additional ] && source ~/.shellaliases_additional
 
 # Machine-local shell settings — NOT tracked, NOT synced to other machines.
 # Put private/proprietary or per-machine config in ~/.zshrc.local (created by
 # install.sh). Keeps this committed .zshrc clean across machines.
 [ -f ~/.zshrc.local ] && source ~/.zshrc.local
+
+# Prompt and line-editor extras. Syntax highlighting has to load last.
+(( $+commands[starship] )) && eval "$(starship init zsh)"
+for _plugin in zsh-autosuggestions zsh-syntax-highlighting; do
+  _file="${HOMEBREW_PREFIX:-/opt/homebrew}/share/$_plugin/$_plugin.zsh"
+  [ -r "$_file" ] && source "$_file"
+done
+unset _plugin _file

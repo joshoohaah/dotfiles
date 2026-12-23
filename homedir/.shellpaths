@@ -1,21 +1,6 @@
-#My Scripts
-export PATH=$PATH:.
-#export PATH=$PATH:~/.dotfiles/scripts
+# Homebrew's own bin directories are added by `brew shellenv` in .zprofile.
 
-#Brew
-export PATH="/opt/homebrew/bin:$PATH"
-# GNU utilities will be added by install.sh
-# export PATH=/usr/local/sbin:$PATH
-# export PATH=/usr/local/bin:$PATH
-
-# GO
-#export PATH=$PATH:/usr/local/opt/go/libexec/bin
-
-# The next line updates PATH for the Google Cloud SDK.
-#source "/Users/$(whoami)/Downloads/google-cloud-sdk/path.zsh.inc"
-
-# The next line enables shell command completion for gcloud.
-#source "/Users/$(whoami)/Downloads/google-cloud-sdk/completion.zsh.inc"
+# Prefer GNU tools over the older BSD versions that ship with macOS
 export PATH="/opt/homebrew/opt/coreutils/libexec/gnubin:$PATH"
 export PATH="/opt/homebrew/opt/gnu-sed/libexec/gnubin:$PATH"
 export PATH="/opt/homebrew/opt/grep/libexec/gnubin:$PATH"
