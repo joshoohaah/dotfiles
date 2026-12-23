@@ -211,6 +211,14 @@ fi
 mkdir -p ~/Library/Caches/Homebrew/Formula
 $BREW_CMD doctor
 
+# Needed by .zshrc and .vimrc; missing after a clone without --recurse-submodules
+running "oh-my-zsh and Vundle submodules"
+if ! git submodule update --init oh-my-zsh homedir/.vim/bundle/Vundle.vim; then
+  error "could not fetch the submodules .zshrc and .vimrc need"
+  exit 1
+fi
+ok
+
 bot "Dotfiles Setup"
 read -r -p "symlink ./homedir/* files in ~/ (these are the dotfiles)? [y|N] " response
 if [[ $response =~ (y|yes|Y) ]]; then
@@ -1128,7 +1136,7 @@ killall cfprefsd
 ###############################################################################
 bot "OK. Note that some of these changes require a logout/restart to take effect. Killing affected applications (so they can reboot)...."
 for app in "Activity Monitor" "Address Book" "Calendar" "Contacts" "cfprefsd" \
-  "Dock" "Finder" "Messages" "Safari" "SizeUp" "SystemUIServer" "Terminal"; do
+  "Dock" "Finder" "Messages" "Safari" "SystemUIServer"; do
   killall "${app}" > /dev/null 2>&1
 done
 
