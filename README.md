@@ -196,6 +196,13 @@ The following will only happen if you agree on the prompt
 - Disable wake-on LAN
 - Disable guest account login
 
+## Mouse and Spotlight
+
+Optional, with its own prompt. Run `./scripts/setup-input.sh` to apply it alone, or add `--undo` to go back.
+
+- Scroll in the traditional (Windows) direction, for both mouse and trackpad
+- Open Spotlight with Alt+Space (Option+Space) instead of Command+Space
+
 ## General System Changes
 
 - Disable the sound effects on boot

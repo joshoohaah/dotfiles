@@ -379,6 +379,12 @@ running "cleanup homebrew"
 $BREW_CMD cleanup > /dev/null 2>&1
 ok
 
+bot "Mouse and Spotlight"
+read -r -p "Use Windows-style scrolling and Alt+Space for Spotlight? [y|N] " response
+if [[ $response =~ (y|yes|Y) ]]; then
+  ./scripts/setup-input.sh || warn "could not apply the input settings; run ./scripts/setup-input.sh to retry"
+fi
+
 bot "OS Configuration"
 read -r -p "Do you want to update the system configurations? [y|N] " response
 if [[ -z $response || $response =~ ^(n|N) ]]; then
