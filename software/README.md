@@ -4,19 +4,7 @@ This directory contains split configuration files for different types of softwar
 
 ## Files
 
-Each configuration file exports an object with the following structure:
-
-```javascript
-export default {
-  name: "Display name for prompts",
-  type: "package-manager-type",
-  packages: [
-    "package1",
-    "package2",
-    // ...
-  ],
-};
-```
+Each list contains one package identifier per line. Blank lines and lines beginning with `#` are ignored.
 
 ### Available Files
 
@@ -26,21 +14,9 @@ export default {
 - `mas.list` - Mac App Store applications
 - `gem.list` - Ruby gems
 
-Each file contains one package per line, with `#` for comments.
-
-## .BrewFile Support
-
-You can add additional Homebrew packages by creating a `.BrewFile` in the `homedir/` directory. This file should contain one package per line, with comments starting with `#`.
-
-Example `.BrewFile`:
-```
-# Additional Homebrew packages
-htop
-neofetch
-ripgrep
-fd
-exa
-```
+The desktop app list includes the DisplayLink driver. The Homebrew cask
+[license](https://www.synaptics.com/products/displaylink-graphics/downloads/macos-connectivity-18)
+applies and a restart is required to finish installing it.
 
 ## Usage
 
@@ -53,10 +29,12 @@ When running the installation script, you'll be prompted for each software type:
 5. **Ruby gems** - Ruby packages
 
 Each prompt allows you to choose whether to install that category of software or skip it.
+Empty or comment-only lists are skipped without prompting. npm globals use
+mise-managed Node, so install Node via the separate mise prompt first.
 
 ## Adding Packages
 
-To add packages to any category, simply edit the corresponding `.list` file in this directory and add the package name on a new line. The packages will be automatically installed when you run the installation script and choose to install that category.
+To add packages to any category, edit the corresponding `.list` file and add the package identifier on a new line. The installer attempts to install them when you select that category; check its output for failures.
 
 ## Adding New Software Types
 

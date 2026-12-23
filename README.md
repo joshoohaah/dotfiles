@@ -2,7 +2,7 @@
 
 I will update your MacOS machine with Better™ system defaults, preferences, software configuration and even auto-install some handy development tools and apps that my developer friends find helpful.
 
-You don't need to install or configure anything upfront! This works with a brand-new machine from the factory as well as an existing machine that you've been working with for years.
+This fork requires an Apple Silicon Mac running a native terminal, Git, network access, and administrator access. Review the installer before using it on a new or existing machine.
 
 <!-- START doctoc generated TOC please keep comment here to allow auto update -->
 <!-- DON'T EDIT THIS SECTION, INSTEAD RE-RUN doctoc TO UPDATE -->
@@ -11,9 +11,9 @@ You don't need to install or configure anything upfront! This works with a brand
 - [Watch me run!](#watch-me-run)
 - [Installation](#installation)
   - [What `install.sh` does](#what-installsh-does)
+    - [Machine-local overrides](#machine-local-overrides-private--per-machine-settings)
   - [Restoring Dotfiles](#restoring-dotfiles)
 - [Updating](#updating)
-- [3.x.x+ Upgrade Instructions!](#3xx-upgrade-instructions)
 - [Additional](#additional)
   - [VIM as IDE](#vim-as-ide)
   - [Crontab](#crontab)
@@ -21,6 +21,7 @@ You don't need to install or configure anything upfront! This works with a brand
 - [Settings](#settings)
   - [Prompt Driven Configuration](#prompt-driven-configuration)
   - [Security](#security)
+  - [Mouse and Spotlight](#mouse-and-spotlight)
   - [General System Changes](#general-system-changes)
   - [Finder Configs](#finder-configs)
   - [Dock & Dashboard](#dock--dashboard)
@@ -33,6 +34,7 @@ You don't need to install or configure anything upfront! This works with a brand
   - [Mac App Store](#mac-app-store)
   - [Messages](#messages)
 - [Software Installation](#software-installation)
+  - [Installation Prompts](#installation-prompts)
 - [License](#license)
 - [Contributions](#contributions)
 - [Loathing, Mehs and Praise](#loathing-mehs-and-praise)
@@ -53,11 +55,7 @@ When I finish with your machine, you will be able to look at your command-line i
 
 ![iTerm Screenshot](img/term.png)
 
-Check out how your shell prompt includes the full path, node.js version & the working git branch along with a lot of other info!
-We use [starship](https://starship.rs) for the command prompt; customize it in `configs/starship.toml`
-The top terminal is using vim as a full replacement IDE.
-The bottom left two are git terminals.
-The bottom right is running `vtop`
+We use [starship](https://starship.rs) for the command prompt; customize it in `configs/starship.toml`. The screenshot is historical and does not necessarily reflect the current tools or theme.
 
 To launch fullscreen, hit `Command + Enter` in iTerm, then use `Command + d` and `Command + D` to create split panes.
 
@@ -85,21 +83,21 @@ cd ~/.dotfiles;
 
 ## What `install.sh` does
 
-`install.sh` is the single entry point for setting up a machine. It is **interactive** (it asks before each major step) and **idempotent** (safe to run again and again — re-run it any time you want to pick up new config or software). When you run it, it will:
+`install.sh` is the setup entry point. Run it from a native Apple Silicon terminal with the repository at `~/.dotfiles`. It requests sudo up front and prompts for several optional steps, but not every change is optional. When you run it, it will:
 
-- **Back up** any existing dotfile it is about to replace into `~/.dotfiles_backup/<timestamp>/` (restore later with `./restore.sh`).
-- **Symlink** the files in `homedir/` into your `$HOME` (`.zshrc`, `.vimrc`, `.gitconfig`, `.shellaliases`, `.shellfn`, etc.).
-- Prompt to configure your **git identity** (name, email, github username) and write it to the untracked `~/.gitconfig.local` — kept out of version control and pulled into `~/.gitconfig` via `[include]`, so your personal info never lands in the repo.
+- If you accept the symlink prompt, **back up** existing dotfiles into `~/.dotfiles_backup/<timestamp>/` and **symlink** entries from `homedir/` into your `$HOME` (except `.gitignore`). See `./restore.sh` to restore backups.
+- Prompt to configure your **git identity** (name, email, github username) and write it to `~/.gitconfig.local`, which the provided Git configuration loads via `[include]`.
 - Seed your **machine-local override files** (see below) so per-machine, private/proprietary settings stay out of the repo.
 - Optionally overwrite `/etc/hosts` using [StevenBlack/hosts](https://github.com/StevenBlack/hosts) (add your own entries in `configs/hosts.local`).
-- Apply macOS system tweaks — Finder, Dock, security, and more (see [Settings](#settings)).
-- Prompt, **per category**, to install software: Homebrew CLI tools & desktop apps, npm globals, Mac App Store apps, and Ruby gems (see [Software Installation](#software-installation)).
+- Install Xcode Command Line Tools and Homebrew if missing, initialize required submodules, and run Homebrew checks and cleanup.
+- Optionally apply macOS system tweaks — Finder, Dock, security, and more (see [Settings](#settings)).
+- Prompt for nonempty software categories and separately for mise-managed tools, input settings, and other optional setup (see [Software Installation](#software-installation)).
 
-Every prompt can be declined, so you can run it just to apply the parts you want. To upgrade an existing install later, use [`./update.sh`](#updating) instead — it pulls the latest code and then runs `install.sh` for you.
+If you accept system configuration, the script also restarts affected apps and runs `brew update`, `brew upgrade`, and `brew cleanup` at the end, regardless of the earlier Homebrew upgrade prompt. Some changes require logout or restart and may depend on macOS version or permissions. Re-running can create additional backups and apply upgrades; review prompts and output each time.
 
 ### Machine-local overrides (private / per-machine settings)
 
-Some settings are specific to one machine (work tools, proprietary config) and must **not** be committed or synced to your other machines. Keep them in these untracked override files — `install.sh` seeds them and then never touches them again, and they are git-ignored so they can't be committed:
+Some settings are specific to one machine (work tools, proprietary config) and should not be committed or synced to your other machines. These files live in your home directory outside this repository. The installer creates the shell and ignore files if missing and optionally writes the Git identity; keep their contents private. If you accept Git identity setup and an existing `~/.gitconfig.local` has no `[user]` section, the installer overwrites that file.
 
 | File | Loaded by | Use it for |
 |------|-----------|------------|
@@ -107,10 +105,9 @@ Some settings are specific to one machine (work tools, proprietary config) and m
 | `~/.gitignore.local` | git's `core.excludesfile` (seeded from the shared `homedir/.gitignore` baseline) | global ignore entries, e.g. internal tool directories |
 | `~/.zshrc.local` | `source` at the end of `~/.zshrc` | machine-local shell config, `PATH` entries, completions |
 
-Edit these freely — they belong to you. The tracked files in `homedir/` stay clean, so `git pull` / `./update.sh` never conflicts with your local customizations. (`~/.gitignore.local` is a one-time copy of the shared baseline plus your additions; if the baseline changes later you can re-copy the top section.)
+Edit these freely — they belong to you. Keeping machine-specific changes there avoids modifying the tracked templates. `~/.gitignore.local` is a one-time copy of the shared baseline plus your additions; if the baseline changes later you can re-copy the top section.
 
-- When it finishes, open iTerm and press `Command + ,` to open preferences. Under Profiles > Colors, select "Load Presets" and choose the `Solarized Dark Patch` scheme. If it isn't there for some reason, import it from `~/.dotfiles/configs` -- you may also need to select the `Hack` font and check the box for non-ascii font and set to `Roboto Mono For Powerline` (I've had mixed results for automating these settings--love a pull request that improves this)
-- I've also found that you need to reboot before fast key repeat will be enabled
+- The optional font prompt installs Hack Nerd Font. If you choose system configuration, iTerm2 is configured to load preferences from `~/.dotfiles/configs`; restart iTerm2 and adjust its profile if needed.
 
 > Note: if you have problems cloning the submodules behind proxy, you can use this command to convert `git://` to `https://`: `git config --global url.https://github.com/.insteadOf git://github.com/`
 
@@ -118,7 +115,7 @@ Edit these freely — they belong to you. The tracked files in `homedir/` stay c
 
 ## Restoring Dotfiles
 
-If you have existing dotfiles for configuring git, zsh, vim, etc, these will be backed-up into `~/.dotfiles_backup/$(date +"%Y.%m.%d.%H.%M.%S")` and replaced with the files from this project. You can restore your original dotfiles by using `./restore.sh $RESTOREDATE` where `$RESTOREDATE` is the date folder name you want to restore.
+If you accept the symlink prompt, existing dotfiles are backed up under `~/.dotfiles_backup/<timestamp>/`. Restore a backup with `./restore.sh <timestamp>`; it refuses to overwrite regular files or unmanaged symlinks and may prompt to change your login shell.
 
 > The restore script does not currently restore system settings--only your original dotfiles. To restore system settings, you'll need to manually undo what you don't like (so don't forget to fork, review, tweak)
 
@@ -131,27 +128,13 @@ cd ~/.dotfiles
 ./update.sh
 ```
 
-`update.sh` upgrades you safely, in this order:
+`update.sh` runs these steps in order:
 
-1. **Migrations** — runs any one-off upgrades for things that changed shape since your last update (e.g. moving your git identity out of the tracked `homedir/.gitconfig` into the untracked `~/.gitconfig.local`). These run *before* the pull when needed, so the pull stays conflict-free, and each is a no-op when it doesn't apply.
-2. **Safe pull** — if you're on a feature branch it stashes your local work and switches to `main`, then pulls with `git pull --rebase --autostash` and updates submodules.
+1. **Migration** — attempts to move an old identity from tracked `homedir/.gitconfig` to `~/.gitconfig.local` before pulling, when needed.
+2. **Pull** — on a feature branch it attempts to stash local work and switch to `main` or `master`, then runs `git pull --rebase --autostash` and updates submodules. Inspect the active branch and stash afterward; submodule errors are reported but do not stop the update.
 3. **Re-runs `install.sh`** — interactively, to apply any new config, symlinks, and software prompts.
 
-It is **idempotent** — safe to run as often as you like — and any file it has to replace is backed up under `~/.dotfiles_backup/<timestamp>/` first (restore with `./restore.sh`). If the pull hits a conflict it can't resolve, `update.sh` stops and tells you how to recover rather than leaving a half-applied update.
-
-# 3.x.x+ Upgrade Instructions!
-
-`3.0.0` brings huge changes. If you have made any modifications (and didn't make your own fork), you will want to backup your dotfiles prior to running `git-up` or `git pull` on `~/.dotfiles`.
-
-Do the following to upgrade your ~/.dotfiles safely:
-
-1. backup your dotfiles: `cp -R ~/.dotfiles ~/.dotfiles_old`
-2. `cd ~/.dotfiles`
-3. update dotfiles: `git up` or `git pull`
-4. remove old submodule location: `rm -rf .vim` (now lives in `homedir/.vim`)
-5. inspect `install.sh` and the `software/` directory to make sure all the software you want is installed
-6. inspect `homedir/*` for any changes you want to port from `./dotfiles_old`
-7. run `install.sh` again
+The updater stops if migration or the pull fails; inspect the output for recovery instructions. The installer may create dotfile backups, but this does not back up all system settings.
 
 # Additional
 
@@ -161,9 +144,7 @@ I am moving away from using `Atom` and instead using `vim` as my IDE. I use Vund
 
 ## Crontab
 
-You can `cron ~/.crontab` if you want to add my nightly cron software updates.
-
-> \\[0_0]/ - Note that this may wake you in the morning to compatibility issues so use only if you like being on the edge
+Run `crontab ~/.crontab` to install the optional nightly Homebrew metadata refresh. This replaces your existing crontab; review and merge it first if you already have scheduled jobs.
 
 ## Remap Caps-Lock
 
@@ -172,15 +153,14 @@ You can `cron ~/.crontab` if you want to add my nightly cron software updates.
 
 # Settings
 
-This project changes a number of settings and configures software on MacOS.
-Here is the current list:
+When you accept the system configuration prompt, the installer attempts the settings below. Some are legacy macOS preference keys and may no longer take effect on current releases. The input and Touch ID prompts are separate.
 
 ## Prompt Driven Configuration
 
 The following will only happen if you agree on the prompt
 
 - overwrite your /etc/hosts file using the [StevenBlack/hosts](https://github.com/StevenBlack/hosts) project. Add custom entries in `./configs/hosts.local`.
-- configure your **git identity** (name, email, github username). Your identity is written to `~/.gitconfig.local` — an untracked file that the committed `~/.gitconfig` pulls in via `[include]`. This keeps your personal info out of version control, so `git pull` on the dotfiles repo stays clean and you never risk committing your identity. Edit `~/.gitconfig.local` any time to change it. For multiple identities (e.g. work vs. personal), add an `includeIf` block to `~/.gitconfig`, for example:
+- configure your **git identity** (name, email, github username). Your identity is written to `~/.gitconfig.local`, which the provided `~/.gitconfig` pulls in via `[include]`. For multiple identities (e.g. work vs. personal), add an `includeIf` block to `~/.gitconfig.local`, for example:
 
   ```ini
   [includeIf "gitdir:~/work/"]
@@ -192,13 +172,14 @@ The following will only happen if you agree on the prompt
 - Enable firewall
 - Enable firewall stealth mode (no response to ICMP / ping requests)
 - Disable remote apple events
+- Disable remote login
 - Touch ID for sudo (optional)
 - Disable wake-on LAN
 - Disable guest account login
 
 ## Mouse and Spotlight
 
-Optional, with its own prompt. Run `./scripts/setup-input.sh` to apply it alone, or add `--undo` to go back.
+Optional, with its own prompt. Run `./scripts/setup-input.sh` to apply it alone, or add `--undo` to restore the script's macOS defaults (not your previous custom settings).
 
 - Scroll in the traditional (Windows) direction, for both mouse and trackpad
 - Open Spotlight with Alt+Space (Option+Space) instead of Command+Space
@@ -216,9 +197,10 @@ Optional, with its own prompt. Run `./scripts/setup-input.sh` to apply it alone,
 - Automatically quit printer app once the print jobs complete
 - Display ASCII control characters using caret notation in standard text views
 - Disable the crash reporter
-- Reveal IP, hostname, OS, etc. when clicking clock in login window
 - Disable smart quotes as they’re annoying when typing code
 - Disable smart dashes as they’re annoying when typing code
+- Optionally set the computer label and host name
+- Save screenshots to `~/Pictures/Screenshots`
 
 ## Finder Configs
 - Allow quitting via ⌘ + Q; doing so will also hide desktop icons
@@ -226,20 +208,15 @@ Optional, with its own prompt. Run `./scripts/setup-input.sh` to apply it alone,
 - Show all filename extensions
 - Show status bar
 - Show path bar
-- Allow text selection in Quick Look
 - Display full POSIX path as Finder window title
 - When performing a search, search the current folder by default
 - Disable the warning when changing a file extension
 - Enable spring loading for directories
 - Remove the spring loading delay for directories
 - Avoid creating .DS_Store files on network volumes
-- Disable disk image verification
 - Automatically open a new Finder window when a volume is mounted
 - Use list view in all Finder windows by default
 - Disable the warning before emptying the Trash
-- Empty Trash securely by default
-- Enable AirDrop over Ethernet and on unsupported Macs running Lion
-- Show the ~/Library folder
 - Expand the following File Info panes: “General”, “Open with”, and “Sharing & Permissions”
 
 ## Dock & Dashboard
@@ -267,19 +244,13 @@ Optional, with its own prompt. Run `./scripts/setup-input.sh` to apply it alone,
 
 ## Spotlight
 
-- Disable Spotlight indexing for any volume that gets mounted and has not yet been indexed
-- Change indexing order and disable some file types from being indexed
-- Load new settings before rebuilding the index
+- Restart the Spotlight metadata service (the script does not rebuild the index)
 - Make sure indexing is enabled for the main volume
 
 ## iTerm2
 
-- Installing the Solarized Dark theme for iTerm
-- Don’t display the annoying prompt when quitting iTerm
-- Hide tab title bars
-- Set system-wide hotkey to show/hide iterm with ctrl+tick ( `^` + `)
-- Set normal font to Hack 12pt
-- Set non-ascii font to Roboto Mono for Powerline 12pt
+- Configure iTerm2 to load its preferences from `configs/com.googlecode.iterm2.plist`, if present.
+- Project tabs are labeled by the shell configuration; see [iTerm2 project tabs](docs/iterm-project-tabs.md).
 
 ## Time Machine
 
@@ -299,7 +270,8 @@ Optional, with its own prompt. Run `./scripts/setup-input.sh` to apply it alone,
 
   Applying exclusions requires Terminal to have Full Disk Access. The script is
   idempotent and discovers `node_modules`, Swift `.build`, pnpm, Turbo, and Parcel
-  caches under common source roots. It deliberately preserves source, Git
+  caches under `~/github.com` and `~/gitlab.com` by default; use `--project-root PATH`
+  (repeatable) to scan other roots. It deliberately preserves source, Git
   worktrees, virtual environments, conversations, generated media, Xcode
   archives, simulator device data, and cloud-synced user files.
 
@@ -310,7 +282,7 @@ Optional, with its own prompt. Run `./scripts/setup-input.sh` to apply it alone,
 ## Activity Monitor
 
 - Show the main window when launching Activity Monitor
-- Visualize CPU usage in the Activity Monitor Dock icon
+- Set the Activity Monitor Dock icon to disk activity
 - Show all processes in Activity Monitor
 - Sort Activity Monitor results by CPU usage
 
@@ -333,7 +305,7 @@ Optional, with its own prompt. Run `./scripts/setup-input.sh` to apply it alone,
 
 # Software Installation
 
-`install.sh` installs Homebrew first, then asks about each group below. Node, Python, Go, Terraform and tflint are versioned in `configs/mise.toml`.
+`install.sh` installs Homebrew first, then prompts for each nonempty list below. It separately prompts to install Node, Python, Go, Terraform and tflint through mise using `configs/mise.toml`; some entries track the latest or a major release rather than a fixed version.
 
 Additional software is configured in simple list files within the `software/` directory and can be customized in your own fork/branch:
 
@@ -349,20 +321,6 @@ The desktop apps list includes the DisplayLink driver. Installing it accepts
 [Synaptics' license](https://www.synaptics.com/products/displaylink-graphics/downloads/macos-connectivity-18)
 and requires a restart to finish installation.
 
-## .BrewFile Support
-
-You can add additional Homebrew packages by creating a `.BrewFile` in the `homedir/` directory. This file should contain one package per line, with comments starting with `#`.
-
-Example `.BrewFile`:
-```
-# Additional Homebrew packages
-htop
-neofetch
-ripgrep
-fd
-exa
-```
-
 ## Installation Prompts
 
 When running the installation script, you'll be prompted for each software type:
@@ -374,6 +332,7 @@ When running the installation script, you'll be prompted for each software type:
 5. **Ruby gems** - Ruby packages
 
 Each prompt allows you to choose whether to install that category of software or skip it.
+Empty or comment-only lists are skipped without a prompt. npm global installation uses mise-managed Node; install Node through mise first if you add npm packages. The installer also offers to create a rootful Podman machine when Podman is available and no machine exists.
 
 # License
 
