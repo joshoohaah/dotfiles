@@ -1,0 +1,6 @@
+# Homebrew's own bin directories are added by `brew shellenv` in .zprofile.
+
+# Prefer GNU tools over the older BSD versions that ship with macOS
+export PATH="/opt/homebrew/opt/coreutils/libexec/gnubin:$PATH"
+export PATH="/opt/homebrew/opt/gnu-sed/libexec/gnubin:$PATH"
+export PATH="/opt/homebrew/opt/grep/libexec/gnubin:$PATH"

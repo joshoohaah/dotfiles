@@ -371,6 +371,14 @@ install_packages "npm.list" "require_npm" "NPM global packages"
 install_packages "mas.list" "require_mas" "Mac App Store apps"
 install_packages "gem.list" "require_gem" "Ruby gems"
 
+# Containers run inside a small Linux VM on macOS. kind works best with a rootful one.
+if command -v podman >/dev/null 2>&1 && ! podman machine inspect >/dev/null 2>&1; then
+  read -r -p "Create and start the Podman machine (downloads a Linux VM)? [y|N] " response
+  if [[ $response =~ (y|yes|Y) ]]; then
+    podman machine init --rootful --now || FAILED_PACKAGES+=("podman machine")
+  fi
+fi
+
 if [[ ${#FAILED_PACKAGES[@]} -gt 0 ]]; then
   warn "these did not install; fix and re-run: ${FAILED_PACKAGES[*]}"
 fi

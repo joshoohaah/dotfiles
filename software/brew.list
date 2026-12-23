@@ -54,6 +54,9 @@ helm
 k9s
 kind
 kustomize
+podman
+# makes `podman compose` work
+podman-compose
 stern
 
 # --- Cloud and configuration management ---

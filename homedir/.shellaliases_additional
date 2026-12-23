@@ -28,6 +28,10 @@ alias hbd="brew doctor"
 alias hbc="brew cleanup"
 alias hbsu="brew update && brew upgrade && brew cleanup"
 
+# --- Containers ---
+# Podman takes the same commands; a real docker install still wins
+(( $+commands[docker] )) || alias docker="podman"
+
 # --- Kubernetes and Terraform ---
 # k, kp, kdp and kdn are in .shellaliases
 alias kctx="kubectx"

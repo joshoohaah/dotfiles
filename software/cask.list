@@ -2,6 +2,7 @@
 github-copilot-app
 google-chrome
 iterm2
+podman-desktop
 # AWS Systems Manager: shell access to EC2 without SSH
 session-manager-plugin
 slack
@@ -15,6 +16,4 @@ visual-studio-code
 #ghostty
 #github
 #little-snitch
-# container runtime; kind needs one to be running
-#orbstack
 #tailscale-app

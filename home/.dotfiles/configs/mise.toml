@@ -1,0 +1,11 @@
+# Global tool versions, loaded through MISE_GLOBAL_CONFIG_FILE (homedir/.shellvars).
+# A project's own mise.toml or version file overrides these.
+[tools]
+go = "latest"
+node = "lts"
+python = "3.14"
+terraform = "1"
+tflint = "latest"
+
+[settings]
+idiomatic_version_file_enable_tools = ["go", "node", "python", "terraform"]

@@ -29,7 +29,7 @@ The old content is still in git history: `git show b5b7567:<path>`.
 | Was | Status | Now |
 |---|---|---|
 | Atom, Flowdock, ChefDK | Discontinued | VS Code, Slack, dropped |
-| Vagrant, VirtualBox, Test Kitchen, Berkshelf | Not part of this workflow any more | kind, with a container runtime of your choice |
+| Vagrant, VirtualBox, Test Kitchen, Berkshelf | Not part of this workflow any more | Podman, Podman Desktop, kind |
 | nvm, rbenv, rvm | One manager per language | mise (`configs/mise.toml`) |
 | `terraform` from Homebrew | No longer in Homebrew core | mise |
 | powerlevel10k | README says very limited support | starship |

@@ -1,0 +1,15 @@
+# Prompt, loaded through STARSHIP_CONFIG (homedir/.shellvars).
+# Starship detects most modules (git, node, python, terraform, aws) by itself.
+"$schema" = 'https://starship.rs/config-schema.json'
+
+[directory]
+truncation_length = 3
+
+# Show the cluster only where it matters, so a stray prod context stands out.
+[kubernetes]
+disabled = false
+detect_files = ['Chart.yaml', 'helmfile.yaml', 'kustomization.yaml', 'skaffold.yaml']
+detect_folders = ['k8s', 'charts', 'manifests']
+
+[time]
+disabled = false

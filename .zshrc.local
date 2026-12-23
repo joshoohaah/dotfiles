@@ -1,0 +1,1 @@
+typeset -g LOCAL_LOADED=1

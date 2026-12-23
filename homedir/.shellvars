@@ -20,4 +20,5 @@ export MYDEVAPPS=/Applications/Dev
 # Tool settings
 #########################################################################
 export MISE_GLOBAL_CONFIG_FILE="$HOME/.dotfiles/configs/mise.toml"
+export KIND_EXPERIMENTAL_PROVIDER="podman"
 export STARSHIP_CONFIG="$HOME/.dotfiles/configs/starship.toml"

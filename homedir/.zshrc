@@ -14,7 +14,7 @@ export DISABLE_AUTO_TITLE="true"
 
 # plugins can be found in ~/.dotfiles/oh-my-zsh/plugins/*
 # aws: `asp <profile>` switches profile, `acp <profile>` exports its credentials
-plugins=(aws colorize cp docker docker-compose git helm history history-substring-search kubectl sudo terraform)
+plugins=(aws colorize cp git helm history history-substring-search kubectl podman sudo terraform)
 
 source $ZSH/oh-my-zsh.sh
 
