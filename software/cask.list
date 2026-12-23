@@ -1,29 +1,21 @@
-# Homebrew desktop apps
-#adium
-#amazon-cloud-drive
-#atom
-#box-sync
-#comicbooklover
-#diffmerge
-docker
-#dropbox
-#evernote
-#flux
-#gpg-suite
-#ireadfast
+# Core desktop apps
+claude-code
+docker-desktop
+google-chrome
 iterm2
-little-snitch
-#macbreakz
-#micro-snitch
-#signal
-#macvim
-#sizeup
-#sketchup
+# AWS Systems Manager: shell access to EC2 without SSH
+session-manager-plugin
 slack
-tailscale
-#the-unarchiver
-#torbrowser
-#transmission
 visual-studio-code
-#vlc
-#xquartz
+
+# --- Optional ---
+#1password-cli
+#gcloud-cli
+# window management (replaces sizeup)
+#rectangle
+#ghostty
+#github
+#little-snitch
+# lighter alternative to docker-desktop; install one, not both
+#orbstack
+#tailscale-app

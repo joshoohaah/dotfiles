@@ -6,31 +6,33 @@
 # @author Adam Eivy
 ###########################
 
+cd "$(dirname "${BASH_SOURCE[0]}")" || exit 1
+
 # include my library helpers for colorized echo and require_brew, etc
 source ./lib_sh/echos.sh
 source ./lib_sh/requirers.sh
 
+if [[ "$(uname -s)" != "Darwin" || "$(uname -m)" != "arm64" ]]; then
+  error "this fork supports Apple Silicon Macs only (run it from a native, non-Rosetta terminal)."
+  exit 1
+fi
+if [[ "$(pwd -P)" != "$(cd "$HOME/.dotfiles" 2>/dev/null && pwd -P)" ]]; then
+  error "this repo must live at ~/.dotfiles, because the shell config refers to that path."
+  exit 1
+fi
+
 bot "Hi! I'm going to install tooling and tweak your system settings. Here I go..."
 
-# Do we need to ask for sudo password or is it already passwordless?
-grep -q 'NOPASSWD:     ALL' /etc/sudoers.d/$LOGNAME > /dev/null 2>&1
-if [ $? -ne 0 ]; then
-  echo "no suder file"
-  sudo -v
+sudo -v
+# Keep-alive: update existing sudo time stamp until the script has finished
+while true; do sudo -n true; sleep 60; kill -0 "$$" || exit; done 2>/dev/null &
 
-  # Keep-alive: update existing sudo time stamp until the script has finished
-  while true; do sudo -n true; sleep 60; kill -0 "$$" || exit; done 2>/dev/null &
-
-  bot "Do you want me to setup this machine to allow you to run sudo without a password?\nPlease read here to see what I am doing:\nhttp://wiki.summercode.com/sudo_without_a_password_in_mac_os_x \n"
-
-  read -r -p "Make sudo passwordless? [y|N] " response
-
-  if [[ $response =~ (yes|y|Y) ]];then
-      if ! grep -q "#includedir /private/etc/sudoers.d" /etc/sudoers; then
-        echo '#includedir /private/etc/sudoers.d' | sudo tee -a /etc/sudoers > /dev/null
-      fi
-      echo -e "Defaults:$LOGNAME    !requiretty\n$LOGNAME ALL=(ALL) NOPASSWD:     ALL" | sudo tee /etc/sudoers.d/$LOGNAME
-      echo "You can now run sudo commands without password!"
+# sudo_local survives macOS updates, unlike edits to /etc/pam.d/sudo
+if ! grep -qs '^auth.*pam_tid.so' /etc/pam.d/sudo_local; then
+  read -r -p "Use Touch ID for sudo? [y|N] " response
+  if [[ $response =~ (yes|y|Y) ]]; then
+    echo "auth       sufficient     pam_tid.so" | sudo tee -a /etc/pam.d/sudo_local > /dev/null
+    ok "Touch ID enabled for sudo"
   fi
 fi
 
@@ -170,12 +172,6 @@ if ! xcode-select --print-path &> /dev/null; then
 
     print_result $? ' XCode Command Line Tools Installed'
 
-    # Prompt user to agree to the terms of the Xcode license
-    # https://github.com/alrra/dotfiles/issues/10
-
-    sudo xcodebuild -license
-    print_result $? 'Agree with the XCode Command Line Tools licence'
-
 fi
 
 # ###########################################################
@@ -184,8 +180,6 @@ fi
 running "checking homebrew..."
 if [ -x "/opt/homebrew/bin/brew" ]; then
   export PATH="/opt/homebrew/bin:$PATH"
-elif [ -x "/usr/local/bin/brew" ]; then
-  export PATH="/usr/local/bin:$PATH"
 fi
 
 if ! command -v brew >/dev/null 2>&1; then
@@ -195,7 +189,6 @@ if ! command -v brew >/dev/null 2>&1; then
     error "unable to install homebrew, script $0 abort!"
     exit 2
   fi
-  (echo; echo 'eval "$(/opt/homebrew/bin/brew shellenv)"') >> /Users/$(whoami)/.zprofile
   eval "$(/opt/homebrew/bin/brew shellenv)"
   $BREW_CMD analytics off
 else
@@ -217,52 +210,6 @@ fi
 # Just to avoid a potential bug
 mkdir -p ~/Library/Caches/Homebrew/Formula
 $BREW_CMD doctor
-
-# Add GNU utilities to PATH once in .shellpaths
-shellpaths_file="./homedir/.shellpaths"
-
-# Determine Homebrew prefix once using brew
-brew_prefix="$($BREW_CMD --prefix)"
-
-# Append gnubin directories for GNU utilities if missing
-coreutils_path="$brew_prefix/opt/coreutils/libexec/gnubin"
-sed_path="$brew_prefix/opt/gnu-sed/libexec/gnubin"
-grep_path="$brew_prefix/opt/grep/libexec/gnubin"
-
-if ! grep -qs "$coreutils_path" "$shellpaths_file"; then
-  echo "export PATH=\"$coreutils_path:\$PATH\"" >> "$shellpaths_file"
-fi
-if ! grep -qs "$sed_path" "$shellpaths_file"; then
-  echo "export PATH=\"$sed_path:\$PATH\"" >> "$shellpaths_file"
-fi
-if ! grep -qs "$grep_path" "$shellpaths_file"; then
-  echo "export PATH=\"$grep_path:\$PATH\"" >> "$shellpaths_file"
-fi
-
-# skip those GUI clients, git command-line all the way
-# git is now included with macos terminal
-#require_brew git
-# update zsh to latest
-#require_brew zsh
-# update ruby to latest
-# use versions of packages installed with homebrew
-#RUBY_CONFIGURE_OPTS="--with-openssl-dir=`brew --prefix openssl` --with-readline-dir=`brew --prefix readline` --with-libyaml-dir=`brew --prefix libyaml`"
-#require_brew ruby
-# set zsh as the user login shell
-# CURRENTSHELL=$(dscl . -read /Users/$USER UserShell | awk '{print $2}')
-# if [[ "$CURRENTSHELL" != "/usr/local/bin/zsh" ]]; then
-#   bot "setting newer homebrew zsh (/usr/local/bin/zsh) as your shell (password required)"
-#   # sudo bash -c 'echo "/usr/local/bin/zsh" >> /etc/shells'
-#   # chsh -s /usr/local/bin/zsh
-#   sudo dscl . -change /Users/$USER UserShell $SHELL /usr/local/bin/zsh > /dev/null 2>&1
-#   ok
-# fi
-
-if [[ ! -d "./oh-my-zsh/custom/themes/powerlevel10k" ]]; then
-  bot "installing powerlevel10k theme..."
-  git clone --depth=1 https://github.com/romkatv/powerlevel10k.git oh-my-zsh/custom/themes/powerlevel10k
-  ok
-fi
 
 bot "Dotfiles Setup"
 read -r -p "symlink ./homedir/* files in ~/ (these are the dotfiles)? [y|N] " response
@@ -354,44 +301,11 @@ fi
 read -r -p "Install fonts? [y|N] " response
 if [[ $response =~ (y|yes|Y) ]];then
   bot "installing fonts"
-  # need fontconfig to install/build fonts
-  require_brew fontconfig
-  ./fonts/install.sh
-  require_brew svn #required for roboto
-  require_cask font-fontawesome
-  require_cask font-awesome-terminal-fonts
-  require_cask font-hack
-  require_cask font-inconsolata-dz-for-powerline
-  require_cask font-inconsolata-g-for-powerline
-  require_cask font-inconsolata-for-powerline
-  require_cask font-roboto-mono
-  require_cask font-roboto-mono-for-powerline
-  require_cask font-source-code-pro
+  # Nerd Font: has the icons starship uses. Select "Hack Nerd Font" in your terminal.
+  require_cask font-hack-nerd-font
   ok
 fi
 
-
-# if [[ -d "/Library/Ruby/Gems/2.0.0" ]]; then
-#   running "Fixing Ruby Gems Directory Permissions"
-#   sudo chown -R $(whoami) /Library/Ruby/Gems/2.0.0
-#   ok
-# fi
-
-# node version manager
-require_brew nvm
-
-# Ensure NVM is sourced in future shells
-if ! grep -q 'NVM_DIR' ~/.zshrc; then
-  echo 'export NVM_DIR="$HOME/.nvm"' >> ~/.zshrc
-  echo '[ -s "$(brew --prefix nvm)/nvm.sh" ] && \\. "$(brew --prefix nvm)/nvm.sh"' >> ~/.zshrc
-fi
-
-# Source NVM for this script
-export NVM_DIR="$HOME/.nvm"
-[ -s "$(brew --prefix nvm)/nvm.sh" ] && \. "$(brew --prefix nvm)/nvm.sh"
-
-# nvm
-require_nvm stable
 
 #####################################
 # Install packages from simple list files
@@ -420,14 +334,14 @@ install_packages() {
     read -r -p "Do you want to install $name? [y|N] " response
     if [[ $response =~ (y|yes|Y) ]]; then
         action "installing $name"
-        while IFS= read -r package || [[ -n "$package" ]]; do
+        # The list is on fd 3 so an installer that reads stdin cannot swallow it
+        while IFS= read -r package <&3 || [[ -n "$package" ]]; do
             # Skip comments and empty lines
             [[ $package =~ ^[[:space:]]*# ]] && continue
             [[ -z "${package// }" ]] && continue
             
-            # Source the shell functions and install the package
-            . lib_sh/echos.sh && . lib_sh/requirers.sh && $install_cmd "$package"
-        done < "software/$list_file"
+            $install_cmd "$package"
+        done 3< "software/$list_file"
     else
         action "skipping $name installation"
     fi
@@ -436,21 +350,30 @@ install_packages() {
 # Install each package type
 install_packages "brew.list" "require_brew" "Homebrew utilities"
 install_packages "cask.list" "require_cask" "Homebrew desktop apps" 
+
+# Language runtimes and Terraform, at the versions in configs/mise.toml
+read -r -p "Do you want to install language runtimes and Terraform with mise? [y|N] " response
+if [[ $response =~ (y|yes|Y) ]]; then
+  require_brew mise
+  export MISE_GLOBAL_CONFIG_FILE="$PWD/configs/mise.toml"
+  mise install || FAILED_PACKAGES+=("mise tools")
+fi
+
 install_packages "npm.list" "require_npm" "NPM global packages"
 install_packages "mas.list" "require_mas" "Mac App Store apps"
 install_packages "gem.list" "require_gem" "Ruby gems"
 
-ok
+if [[ ${#FAILED_PACKAGES[@]} -gt 0 ]]; then
+  warn "these did not install; fix and re-run: ${FAILED_PACKAGES[*]}"
+fi
 
 running "cleanup homebrew"
-$BREW_CMD cleanup --force > /dev/null 2>&1
-rm -f -r /Library/Caches/Homebrew/* > /dev/null 2>&1
+$BREW_CMD cleanup > /dev/null 2>&1
 ok
 
 bot "OS Configuration"
 read -r -p "Do you want to update the system configurations? [y|N] " response
 if [[ -z $response || $response =~ ^(n|N) ]]; then
-  open /Applications/iTerm.app
   bot "All done"
   exit
 fi
@@ -460,8 +383,8 @@ bot "Configuring General System UI/UX..."
 ###############################################################################
 # Close any open System Preferences panes, to prevent them from overriding
 # settings we're about to change
-running "closing any system preferences to prevent issues with automated changes"
-osascript -e 'tell application "System Preferences" to quit'
+running "closing System Settings to prevent issues with automated changes"
+osascript -e 'tell application "System Settings" to quit'
 ok
 
 ##############################################################################
@@ -471,33 +394,11 @@ ok
 # https://github.com/drduh/macOS-Security-and-Privacy-Guide
 # https://benchmarks.cisecurity.org/tools2/osx/CIS_Apple_OSX_10.12_Benchmark_v1.0.0.pdf
 
-# Enable firewall. Possible values:
-#   0 = off
-#   1 = on for specific sevices
-#   2 = on for essential services
-sudo defaults write /Library/Preferences/com.apple.alf globalstate -int 1
-
-# Enable firewall stealth mode (no response to ICMP / ping requests)
-# Source: https://support.apple.com/guide/mac-help/use-stealth-mode-to-keep-your-mac-more-secure-mh17133/mac
-#sudo defaults write /Library/Preferences/com.apple.alf stealthenabled -int 1
-sudo defaults write /Library/Preferences/com.apple.alf stealthenabled -int 1
-
-# Enable firewall logging
-#sudo defaults write /Library/Preferences/com.apple.alf loggingenabled -int 1
-
-# Do not automatically allow signed software to receive incoming connections
-#sudo defaults write /Library/Preferences/com.apple.alf allowsignedenabled -bool false
-
-# Log firewall events for 90 days
-#sudo perl -p -i -e 's/rotate=seq compress file_max=5M all_max=50M/rotate=utc compress file_max=5M ttl=90/g' "/etc/asl.conf"
-#sudo perl -p -i -e 's/appfirewall.log file_max=5M all_max=50M/appfirewall.log rotate=utc compress file_max=5M ttl=90/g' "/etc/asl.conf"
-
-# Reload the firewall
-# (uncomment if above is not commented out)
-#launchctl unload /System/Library/LaunchAgents/com.apple.alf.useragent.plist
-#sudo launchctl unload /System/Library/LaunchDaemons/com.apple.alf.agent.plist
-#sudo launchctl load /System/Library/LaunchDaemons/com.apple.alf.agent.plist
-#launchctl load /System/Library/LaunchAgents/com.apple.alf.useragent.plist
+# macOS 15+ ignores the old com.apple.alf defaults, so use Apple's CLI.
+firewall=/usr/libexec/ApplicationFirewall/socketfilterfw
+sudo "$firewall" --setglobalstate on
+# No response to ICMP / ping requests
+sudo "$firewall" --setstealthmode on
 
 # Disable IR remote control
 #sudo defaults write /Library/Preferences/com.apple.driver.AppleIRController DeviceEnabled -bool false
@@ -511,16 +412,13 @@ sudo defaults write /Library/Preferences/com.apple.alf stealthenabled -int 1
 #sudo defaults write /Library/Preferences/SystemConfiguration/com.apple.captive.control Active -bool false
 
 # Disable remote apple events
-sudo systemsetup -setremoteappleevents off
+sudo systemsetup -setremoteappleevents off || warn "needs Full Disk Access for your terminal"
 
 # Disable remote login
-sudo systemsetup -setremotelogin off
-
-# Disable wake-on modem
-sudo systemsetup -setwakeonmodem off
+sudo systemsetup -f -setremotelogin off || warn "needs Full Disk Access for your terminal"
 
 # Disable wake-on LAN
-sudo systemsetup -setwakeonnetworkaccess off
+sudo pmset -a womp 0
 
 # Disable file-sharing via AFP or SMB
 # sudo launchctl unload -w /System/Library/LaunchDaemons/com.apple.AppleFileServer.plist
@@ -597,23 +495,16 @@ sudo defaults write /Library/Preferences/com.apple.loginwindow GuestEnabled -boo
 # sudo defaults write /Library/Preferences/SystemConfiguration/com.apple.smb.server NetBIOSName -string "antic"
 
 #setting up the computer label & name
-read -p "What is this machine's label (Example: Paul's MacBook Pro ) ? " mac_os_label
-if [[ -z "$mac_os_label" ]]; then
-  echo "ERROR: Invalid MacOS label."
-  exit 1
+read -r -p "Computer label, e.g. Paul's MacBook Pro (blank keeps the current one): " mac_os_label
+if [[ -n "$mac_os_label" ]]; then
+  sudo scutil --set ComputerName "$mac_os_label"
 fi
-
-read -p "What is this machine's name (Example: paul-macbook-pro ) ? " mac_os_name
-if [[ -z "$mac_os_name" ]]; then
-  echo "ERROR: Invalid MacOS name."
-  exit 1
+read -r -p "Host name, e.g. paul-macbook-pro (blank keeps the current one): " mac_os_name
+if [[ -n "$mac_os_name" ]]; then
+  sudo scutil --set HostName "$mac_os_name"
+  sudo scutil --set LocalHostName "$mac_os_name"
+  sudo defaults write /Library/Preferences/SystemConfiguration/com.apple.smb.server NetBIOSName -string "$mac_os_name"
 fi
-
-echo "Setting system Label and Name..."
-sudo scutil --set ComputerName "$mac_os_label"
-sudo scutil --set HostName "$mac_os_name"
-sudo scutil --set LocalHostName "$mac_os_name"
-sudo defaults write /Library/Preferences/SystemConfiguration/com.apple.smb.server NetBIOSName -string "$mac_os_name"
 
 # running "Disable smooth scrolling"
 # (Uncomment if you're on an older Mac that messes up the animation)
@@ -665,9 +556,6 @@ sudo defaults write /Library/Preferences/SystemConfiguration/com.apple.smb.serve
 ################################################
 bot "Standard System Changes"
 ################################################
-running "always boot in verbose mode (not MacOS GUI mode)"
-sudo nvram boot-args="-v";ok
-
 running "allow 'locate' command"
 sudo launchctl load -w /System/Library/LaunchDaemons/com.apple.locate.plist > /dev/null 2>&1;ok
 
@@ -775,8 +663,9 @@ bot "Configuring the Screen"
 # running "Require password immediately after sleep or screen saver begins"
 # sysadminctl -screenLock immediate -password -;ok
 
-# running "Save screenshots to the desktop"
-# defaults write com.apple.screencapture location -string "${HOME}/Desktop";ok
+running "Save screenshots to ~/Pictures/Screenshots"
+mkdir -p "${HOME}/Pictures/Screenshots"
+defaults write com.apple.screencapture location -string "${HOME}/Pictures/Screenshots";ok
 
 # running "Save screenshots in PNG format (other options: BMP, GIF, JPG, PDF, TIFF)"
 # defaults write com.apple.screencapture type -string "png";ok
@@ -1184,11 +1073,8 @@ running "Change Dock Icon"
 defaults write com.apple.ActivityMonitor IconType -int 3;ok
 
 ###############################################################################
-bot "Address Book, Dashboard, iCal, TextEdit, and Disk Utility"
+bot "Address Book, iCal, TextEdit, and Disk Utility"
 ###############################################################################
-
-running "Enable Dashboard dev mode (allows keeping widgets on the desktop)"
-defaults write com.apple.dashboard devmode -bool true;ok
 
 running "Use plain text mode for new TextEdit documents"
 defaults write com.apple.TextEdit RichText -int 0;ok
@@ -1236,7 +1122,6 @@ defaults write com.apple.messageshelper.MessageController SOInputLineSettings -d
 
 killall cfprefsd
 
-open /Applications/iTerm.app
 
 ###############################################################################
 # Kill affected applications                                                  #
