@@ -1,4 +1,6 @@
 # Core desktop apps
+# Menu-bar utility to prevent idle sleep
+caffeine
 # DisplayLink dock, adapter, and monitor driver
 displaylink
 github-copilot-app
